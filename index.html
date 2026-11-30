@@ -40,6 +40,17 @@
         font-style: normal;
       }
 
+      /* Basel with the tight spacing built into the font (fonts/tighten_font.py), so
+         concept text is plain text: no letter-spacing, no spans. Lowercase a–z and
+         . , ; ’ only. A file, not inline: no concept is in the first view. */
+      @font-face {
+        font-family: "Basel Grotesk Tight";
+        src: url("fonts/Basel-Grotesk-Tight-Regular.woff2") format('woff2');
+        font-display: swap;
+        font-weight: normal;
+        font-style: normal;
+      }
+
       @font-face {
         font-family: "Basel Grotesk";
         src: url("fonts/Basel-Grotesk-Bold.woff2") format('woff2');
@@ -254,15 +265,12 @@
           }
         }
 
-        &:first-of-type .tab img {
-          left: 0;
-        }
-
-        &:last-of-type .tab img,
-        &[group]:not([subitem]):not(:has(~ label:not([subitem]))) .tab img {
-          left: auto;
-          right: 0;
-        }
+        /* The hover preview is 200px wide, centred on its tab. Near the edges that
+           would clip, so the outer two tabs on each side pin it to the edge instead. */
+        &:first-of-type .tab img        { left: 0; }
+        &:nth-of-type(2) .tab img       { left: -100%; }
+        &:last-of-type .tab img         { left: auto; right: 0; }
+        &:nth-last-of-type(2) .tab img  { left: auto; right: -100%; }
 
         .content {
           z-index: -1;
@@ -329,6 +337,22 @@
               object-fit: contain;
             }
           }
+
+          /* Concept: one short paragraph. The slide's theme gives the colours (black,
+             or light grey); add class "grey" for a mid grey. Sized in vw because the
+             slide is, and measured in em, so the lines break the same at every width. */
+          .concept {
+            display: grid;
+            place-items: center;
+            width: 100%;
+            height: 100%;
+            background: var(--concept-bg, none);
+            font: 4vw / 0.91 "Basel Grotesk Tight", "Basel Grotesk", sans-serif;
+            text-align: center;
+            text-wrap: balance;
+            p { margin: 0 5vw; max-width: 19em; }
+          }
+          .grey { --concept-bg: #999; }
 
           picture {
             display: block;
@@ -563,9 +587,6 @@
         }
 
         .information {
-          display: grid;
-          grid-template-columns: 2fr 8fr;
-          grid-gap: 8px;
           position: absolute;
           right: 20px;
           bottom: 20px;
@@ -579,6 +600,7 @@
         &[theme="light"] {
           .content {
             background: black;
+            color: white;
           }
         }
         &[theme="dark"] {
@@ -604,14 +626,9 @@
           }
         }
 
-        /* Sibling content preload — brings prev/next slide into viewport so its assets fetch. */
-        /* I sit right before an active SUBITEM (any -1 of an active subitem; covers in-group nav). */
-        &:has(+ label[subitem] input:checked),
-        /* I'm a NON-SUBITEM sitting right before an active NON-SUBITEM (leader↔leader, leader↔standalone, etc.).
-           This selector intentionally excludes "I'm a subitem before an active leader/standalone" — that case is
-           covered separately by the block-level rule preloading the prev group's LEADER instead of its last subitem. */
-        &:not([subitem]):has(+ label:not([subitem]) input:checked),
-        /* I sit right after the active slide. Always preload +1 (no filter — works for in-group + block nav). */
+        /* Preload — the slides either side of the active one move into the viewport
+           (still hidden), which is what makes the browser fetch their assets. */
+        &:has(+ label input:checked),
         &:has(input:checked) + label {
           .content {
             left: 0;
@@ -634,14 +651,8 @@
           scale: 1 0.95;
         }
 
-        &:not([subitem]):has(+ label:not([subitem]) .tab:hover),
-        &:not([subitem]):has(+ label[subitem] + label:not([subitem]) .tab:hover),
-        &:not([subitem]):has(+ label[subitem] + label[subitem] + label:not([subitem]) .tab:hover),
-        &:not([subitem]):has(+ label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) .tab:hover),
-        &:has(.tab:hover) + label:not([subitem]),
-        &:has(.tab:hover) + label[subitem] + label:not([subitem]),
-        &:has(.tab:hover) + label[subitem] + label[subitem] + label:not([subitem]),
-        &:has(.tab:hover) + label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) {
+        &:has(+ label .tab:hover),
+        &:has(.tab:hover) + label {
           .tab div {
             transform: scaleY(2.5);
           }
@@ -654,118 +665,22 @@
         }
       }
 
-      body:has(.tab img:hover) .tab div {
-        transform: none !important;
-      }
-
-      /* Previous-non-subitem navigation: label before active non-subitem gets left-incrementor */
-      #carousel label:not([subitem]):has(+ label:not([subitem]) > input:checked) .incrementor {
+      /* ─── Navigation ───────────────────────────────────────────────────────
+         One linear list. Every slide carries a click zone (.incrementor) parked
+         off-screen. The slide before the active one moves its zone over the left
+         half of the frame; the slide after moves its zone over the right half.
+         Clicking a zone checks that slide's radio — the label does the work.
+         At either end the list wraps. */
+      #carousel label:has(+ label > input:checked) .incrementor,
+      #carousel:has(> label:first-of-type > input:checked) > label:last-of-type .incrementor {
         transform: translateX(50vw);
         cursor: w-resize;
       }
 
-      /* Left wraparound: when ANY MEMBER of the first group (or the lone first
-         standalone slide) is active, the LAST GROUP'S LEADER gets the left-
-         incrementor — wraparound lands on the leader of the last group, not deep
-         in its subitems. Target: last non-subitem label. CSS can't express "no
-         preceding non-subitem sibling" directly, so each member position is
-         enumerated via chained `+` (works for first groups of 2–4 members). */
-      #carousel:has(> label:first-of-type > input:checked) > label:not([subitem]):not(:has(~ label:not([subitem]))) .incrementor,
-      #carousel:has(> label:first-of-type[group]:not([subitem]) + label[subitem] > input:checked) > label:not([subitem]):not(:has(~ label:not([subitem]))) .incrementor,
-      #carousel:has(> label:first-of-type[group]:not([subitem]) + label[subitem] + label[subitem] > input:checked) > label:not([subitem]):not(:has(~ label:not([subitem]))) .incrementor,
-      #carousel:has(> label:first-of-type[group]:not([subitem]) + label[subitem] + label[subitem] + label[subitem] > input:checked) > label:not([subitem]):not(:has(~ label:not([subitem]))) .incrementor {
-        transform: translateX(50vw);
-        cursor: w-resize;
-      }
-
-      /* Next-non-subitem navigation: label after active gets right-incrementor */
-      #carousel label:has(> input:checked) + label:not([subitem]) .incrementor {
+      #carousel label:has(> input:checked) + label .incrementor,
+      #carousel:has(> label:last-of-type > input:checked) > label:first-of-type .incrementor {
         transform: translateX(100vw);
         cursor: e-resize;
-      }
-
-      /* Right wraparound: when ANY MEMBER of the last group (or the lone last
-         standalone slide) is active, the FIRST label gets the right-incrementor.
-         Mirrors the LEFT wraparound's structure (single-:has with `> input:checked`
-         as the final term — no nested `:has`), but anchored on :nth-last-of-type
-         since walking backward via `+` isn't expressible. Supports last groups
-         of 2–4 members. */
-      #carousel:has(> label:last-of-type > input:checked) > label:first-of-type .incrementor,
-      #carousel:has(> label:nth-last-of-type(2)[subitem] > input:checked) > label:first-of-type .incrementor,
-      #carousel:has(> label:nth-last-of-type(3)[subitem] > input:checked) > label:first-of-type .incrementor,
-      #carousel:has(> label:nth-last-of-type(2)[group]:not([subitem]) > input:checked) > label:first-of-type .incrementor,
-      #carousel:has(> label:nth-last-of-type(3)[group]:not([subitem]) > input:checked) > label:first-of-type .incrementor,
-      #carousel:has(> label:nth-last-of-type(4)[group]:not([subitem]) > input:checked) > label:first-of-type .incrementor {
-        transform: translateX(100vw);
-        cursor: e-resize;
-      }
-
-      /* === Groups (multi-group safe, supports 2–4 member groups) ===
-         Add a group by setting attributes only:
-           • Leader:        <label group="X">
-           • Other members: <label group="X" subitem>
-         Members must be adjacent siblings.
-         For larger groups: extend each chain with another `+ label[subitem]`. */
-
-      /* Pre-group nav: label before active group's leader gets left-incrementor */
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] input:checked) .incrementor,
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] + label[subitem] input:checked) .incrementor,
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] + label[subitem] + label[subitem] input:checked) .incrementor {
-        transform: translateX(50vw);
-        cursor: w-resize;
-      }
-
-      /* Post-group nav: label after active group's last member gets right-incrementor */
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label:not([subitem]) .incrementor,
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label[subitem] + label:not([subitem]) .incrementor,
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) .incrementor,
-      #carousel label[subitem]:has(> input:checked) + label[subitem] + label:not([subitem]) .incrementor,
-      #carousel label[subitem]:has(> input:checked) + label[subitem] + label[subitem] + label:not([subitem]) .incrementor {
-        transform: translateX(100vw);
-        cursor: e-resize;
-      }
-
-      /* Pre-block-leader override: leader gets left-incrementor when its post-group label is checked */
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label:not([subitem]) input:checked) .incrementor,
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label:not([subitem]) input:checked) .incrementor,
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) input:checked) .incrementor {
-        transform: translateX(50vw);
-        cursor: w-resize;
-      }
-
-      /* Block-level content preload — when active is inside a group (or directly post-group),
-         skip past subitems to bring the prev/next BLOCK leader into viewport. Each chain mirrors
-         a navigation case from the block-level incrementor rules above. */
-
-      /* === Active is a SUBITEM → preload the slide BEFORE this group (prev block leader / singular). */
-      /* I'm the slide before a group whose 1st subitem is active. */
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] input:checked) .content,
-      /* I'm the slide before a group whose 2nd subitem is active. */
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] + label[subitem] input:checked) .content,
-      /* I'm the slide before a group whose 3rd subitem is active. */
-      #carousel label:not([subitem]):has(+ label[group]:not([subitem]) + label[subitem] + label[subitem] + label[subitem] input:checked) .content,
-
-      /* === Active is in a group → preload the slide AFTER this group (next block leader / singular). */
-      /* Active is the LEADER of a 2-member group; I'm the next-block slide. */
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label:not([subitem]) .content,
-      /* Active is the LEADER of a 3-member group; I'm the next-block slide. */
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label[subitem] + label:not([subitem]) .content,
-      /* Active is the LEADER of a 4-member group; I'm the next-block slide. */
-      #carousel label[group]:not([subitem]):has(> input:checked) + label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) .content,
-      /* Active is a SUBITEM with exactly 1 subitem after it; I'm the next-block slide. */
-      #carousel label[subitem]:has(> input:checked) + label[subitem] + label:not([subitem]) .content,
-      /* Active is a SUBITEM with exactly 2 subitems after it; I'm the next-block slide. */
-      #carousel label[subitem]:has(> input:checked) + label[subitem] + label[subitem] + label:not([subitem]) .content,
-
-      /* === Active is a NON-SUBITEM directly after a group → preload that group's LEADER (so when
-            you navigate back, you reach the leader, not the group's last subitem). */
-      /* I'm the leader of a 2-member group whose post-group slide is active. */
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label:not([subitem]) input:checked) .content,
-      /* I'm the leader of a 3-member group whose post-group slide is active. */
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label:not([subitem]) input:checked) .content,
-      /* I'm the leader of a 4-member group whose post-group slide is active. */
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label[subitem] + label:not([subitem]) input:checked) .content {
-        left: 0;
       }
 
       label[theme="dark"]:has(> input:checked),
@@ -778,118 +693,6 @@
             background: rgba(119, 119, 119, 0.9);
           }
         }
-      }
-
-      #carousel label[subitem] {
-        flex-grow: 0;
-        width: 0;
-      }
-
-      #carousel label[subitem] .tab > div {
-        display: none;
-      }
-
-      #carousel label[group]:not([subitem]):has(+ label[subitem] input:checked) .tab div::after,
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] input:checked) .tab div::after,
-      #carousel label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label[subitem] input:checked) .tab div::after {
-        left: 0;
-      }
-
-      /* Visual rules for active group's members — scoped via :where(AL) */
-      #carousel :where(
-        label[group]:not([subitem]):has(> input:checked),
-        label[group]:not([subitem]):has(+ label[subitem] input:checked),
-        label[group]:not([subitem]):has(+ label[subitem] + label[subitem] input:checked),
-        label[group]:not([subitem]):has(+ label[subitem] + label[subitem] + label[subitem] input:checked)
-      ) {
-        z-index: auto;
-
-        & + label[subitem],
-        & + label[subitem] + label[subitem],
-        & + label[subitem] + label[subitem] + label[subitem] {
-          z-index: auto;
-        }
-
-        & .tab,
-        & + label[subitem] .tab,
-        & + label[subitem] + label[subitem] .tab,
-        & + label[subitem] + label[subitem] + label[subitem] .tab {
-          position: static;
-        }
-
-
-        @media (min-width: 1081px) {
-          & .information,
-          & + label[subitem] .information,
-          & + label[subitem] + label[subitem] .information,
-          & + label[subitem] + label[subitem] + label[subitem] .information {
-            z-index: 0;
-          }
-        }
-
-        & .tab img,
-        & + label[subitem] .tab img,
-        & + label[subitem] + label[subitem] .tab img,
-        & + label[subitem] + label[subitem] + label[subitem] .tab img {
-          visibility: visible;
-          pointer-events: auto;
-          position: absolute;
-          width: 64px;
-          height: 36px;
-          left: 20px;
-          right: auto;
-          bottom: auto;
-          outline: none;
-          background: transparent;
-          border-radius: 1px;
-          z-index: 100;
-          cursor: pointer;
-          user-select: none;
-          -webkit-user-select: none;
-          -webkit-user-drag: none;
-        }
-
-        &:has(> input:checked) .tab img,
-        & + label[subitem]:has(> input:checked) .tab img,
-        & + label[subitem] + label[subitem]:has(> input:checked) .tab img,
-        & + label[subitem] + label[subitem] + label[subitem]:has(> input:checked) .tab img {
-          width: 80px;
-          height: 45px;
-          border-radius: 2px;
-          outline: 1px solid var(--accent-color);
-        }
-
-        /* Vertical stack with 4px gap. Active (80x45) sits centered (top: 50% - 22.5px);
-           inactives (64x36) stack 40px steps (36 height + 4 gap). Crossing active row adds +9px
-           (active is 9 taller than inactive). */
-        & .tab img {
-          top: calc(50% - 22.5px + (1 - var(--active-position, 1)) * 40px + min(max(1 - var(--active-position, 1), 0), 1) * 9px);
-        }
-        & + label[subitem] .tab img {
-          top: calc(50% - 22.5px + (2 - var(--active-position, 1)) * 40px + min(max(2 - var(--active-position, 1), 0), 1) * 9px);
-        }
-        & + label[subitem] + label[subitem] .tab img {
-          top: calc(50% - 22.5px + (3 - var(--active-position, 1)) * 40px + min(max(3 - var(--active-position, 1), 0), 1) * 9px);
-        }
-        & + label[subitem] + label[subitem] + label[subitem] .tab img {
-          top: calc(50% - 22.5px + (4 - var(--active-position, 1)) * 40px + min(max(4 - var(--active-position, 1), 0), 1) * 9px);
-        }
-      }
-
-      #carousel:has(label[group]:not([subitem]) > input:checked) {
-        --active-position: 1;
-      }
-
-      #carousel:has(label[group]:not([subitem]) + label[subitem] > input:checked) {
-        --active-position: 2;
-      }
-
-      #carousel:has(label[group]:not([subitem]) + label[subitem] + label[subitem] > input:checked) {
-        --active-position: 3;
-      }
-
-      #carousel:has(label[group]:not([subitem]) + label[subitem] + label[subitem] + label[subitem] > input:checked) {
-        --active-position: 4;
       }
 
       body:has(#carousel label[theme="light"] input:checked) {
@@ -929,11 +732,6 @@
           aspect-ratio: auto;
           padding: 0;
 
-          label[subitem] {
-            width: auto;
-            flex-grow: 1;
-          }
-
           label {
             position: relative;
 
@@ -949,6 +747,11 @@
 
               video, img {
                 display: block;
+              }
+
+              /* The frame is 4:5 here: larger type, so more and shorter lines. */
+              .concept {
+                font-size: 7vw;
               }
 
               .device:not(.app) {
@@ -992,13 +795,10 @@
 
             .information {
               visibility: visible;
-              display: grid;
-              grid-template-columns: 1fr;
             }
 
             .tab,
-            .incrementor,
-            .title {
+            .incrementor {
               display: none;
             }
           }
@@ -1014,48 +814,103 @@
     </div>
 
     <div id="carousel">
-      <label theme="dark" group="rain">
+      <label theme="light">
         <input type="radio" name="item" checked />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Rain</tt>
+          <tt>Identity design for Timisola Shasanya, 2026</tt>
         </div>
         <div class="tab">
-          <img loading="lazy" alt="Rain Identity Construction Thumbnail" src="./content/rain_identity_construction/desktop/rain_identity_construction-thumb.webp" />
+          <img loading="lazy" alt="Timisola Shasanya Identity Thumbnail" src="./content/timisola_shasanya/desktop/timisola_shasanya-thumb.webp" />
+          <div></div>
+        </div>
+        <div class="content">
+          <div class="video cover" data-src="timisola_shasanya">
+            <picture>
+              <source media="(max-width: 1080px)" srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='2160'%20height='2700'%20viewBox='0%200%202160%202700'%3E%3Crect%20width='2160'%20height='2700'%20fill='%23aeb1a5'/%3E%3Cg%20fill='%23fff'%3E%3Cpath%20d='M1675.8%201250.89L1759.41%201052.7H1793.13L1872.08%201250.89H1841.1L1820.27%201195.79H1728.16L1706.23%201250.89H1675.8ZM1737.76%201171.67H1810.95L1786.83%201108.07C1782.44%201096.29%201779.7%201088.61%201776.68%201077.92H1773.39C1770.1%201089.71%201767.91%201095.46%201762.98%201107.8L1737.76%201171.67Z'/%3E%3Cpath%20d='M1490.17%201250.89V1052.7H1519.22V1225.13H1624.49V1250.89H1490.17Z'/%3E%3Cpath%20d='M1327.11%201254.74C1266.81%201254.74%201238.57%201211.97%201238.57%201151.94C1238.57%201096.57%201264.07%201048.32%201327.11%201048.32C1390.16%201048.32%201415.66%201096.57%201415.66%201151.94C1415.66%201211.97%201387.42%201254.74%201327.11%201254.74ZM1327.11%201231.16C1370.43%201231.16%201385.5%201195.25%201385.5%201151.12C1385.5%201109.45%201370.97%201071.9%201327.11%201071.9C1283.25%201071.9%201268.73%201109.45%201268.73%201151.12C1268.73%201195.25%201283.8%201231.16%201327.11%201231.16Z'/%3E%3Cpath%20d='M1103.54%201254.74C1061.87%201254.74%201031.99%201234.72%201031.99%201191.96H1060.77C1062.14%201217.73%201078.59%201230.89%201105.18%201230.89C1125.47%201230.89%201144.11%201219.65%201144.11%201197.72C1144.11%201179.08%201131.77%201171.68%201114.23%201166.47L1084.9%201157.97C1060.23%201150.84%201036.38%201137.41%201036.38%201105.34C1036.38%201063.4%201074.48%201048.32%201105.46%201048.32C1143.28%201048.32%201169.6%201065.04%201170.42%201103.15H1141.64C1140.27%201082.86%201126.01%201071.35%201104.91%201071.35C1082.7%201071.35%201065.16%201082.31%201065.16%201102.87C1065.16%201118.77%201076.95%201127.27%201095.86%201132.75L1123%201140.7C1147.67%201147.83%201172.89%201160.99%201172.89%201194.98C1172.89%201233.08%201142.74%201254.74%201103.54%201254.74Z'/%3E%3Cpath%20d='M923.057%201250.89V1052.7H952.662V1250.89H923.057Z'/%3E%3Cpath%20d='M643.066%201250.89V1052.7H691.312L728.319%201181.54C731.334%201191.68%20734.076%201203.47%20736.269%201216.08H739.832C741.751%201204.02%20744.218%201194.42%20748.056%201181.81L786.159%201052.7H832.486V1250.89H805.348L806.445%201111.91C806.445%201102.04%20806.719%201091.9%20807.541%201074.63H803.977C801.51%201085.32%20798.769%201095.74%20795.48%201106.43L751.62%201250.89H723.385L680.347%201107.8C677.332%201097.66%20675.413%201089.16%20672.398%201075.18H668.834C669.656%201090.8%20669.656%201104.24%20669.656%201116.02L670.753%201250.89H643.066Z'/%3E%3Cpath%20d='M522.621%201250.89V1052.7H552.227V1250.89H522.621Z'/%3E%3Cpath%20d='M384.684%201077.92V1250.89H355.627V1077.92H287.918V1052.7H452.393V1077.92H384.684Z'/%3E%3Cpath%20d='M1765.53%201647.28L1849.14%201449.09H1882.86L1961.81%201647.28H1930.83L1910%201592.18H1817.89L1795.96%201647.28H1765.53ZM1827.49%201568.06H1900.68L1876.55%201504.46C1872.17%201492.67%201869.43%201485%201866.41%201474.31H1863.12C1859.83%201486.09%201857.64%201491.85%201852.7%201504.18L1827.49%201568.06Z'/%3E%3Cpath%20d='M1635.82%201647.28V1567.78L1556.6%201449.09H1592.23L1629.79%201508.3C1635.82%201517.89%201644.86%201532.69%201650.89%201544.48H1654.18C1660.49%201532.69%201667.07%201521.73%201676.11%201508.3L1716.14%201449.09H1748.48L1665.42%201567.78V1647.28H1635.82Z'/%3E%3Cpath%20d='M1342.29%201647.28V1449.09H1385.32L1452.76%201579.84C1459.06%201592.18%201464.27%201603.97%201468.66%201614.66H1471.95C1470.3%201584.5%201469.75%201563.67%201469.48%201538.45L1468.11%201449.09H1496.89V1647.28H1459.34L1390.81%201516.79C1382.31%201500.62%201377.37%201489.93%201371.62%201475.68H1368.33C1369.7%201517.62%201369.97%201541.74%201370.25%201572.99L1371.07%201647.28H1342.29Z'/%3E%3Cpath%20d='M1080.28%201647.28L1163.88%201449.09H1197.6L1276.55%201647.28H1245.57L1224.74%201592.18H1132.63L1110.7%201647.28H1080.28ZM1142.23%201568.06H1215.42L1191.3%201504.46C1186.91%201492.67%201184.17%201485%201181.15%201474.31H1177.86C1174.57%201486.09%201172.38%201491.85%201167.45%201504.18L1142.23%201568.06Z'/%3E%3Cpath%20d='M954.834%201651.12C913.167%201651.12%20883.287%201631.11%20883.287%201588.35H912.07C913.441%201614.11%20929.888%201627.27%20956.478%201627.27C976.764%201627.27%20995.404%201616.03%20995.404%201594.1C995.404%201575.46%20983.068%201568.06%20965.524%201562.85L936.193%201554.35C911.522%201547.23%20887.673%201533.8%20887.673%201501.72C887.673%201459.78%20925.776%201444.71%20956.752%201444.71C994.582%201444.71%201020.9%201461.43%201021.72%201499.53H992.937C991.566%201479.24%20977.312%201467.73%20956.204%201467.73C934%201467.73%20916.456%201478.7%20916.456%201499.26C916.456%201515.16%20928.244%201523.65%20947.158%201529.14L974.296%201537.09C998.968%201544.21%201024.19%201557.37%201024.19%201591.36C1024.19%201629.46%20994.033%201651.12%20954.834%201651.12Z'/%3E%3Cpath%20d='M636.352%201647.28L719.96%201449.09H753.677L832.625%201647.28H801.649L780.815%201592.18H688.709L666.779%201647.28H636.352ZM698.304%201568.06H771.495L747.372%201504.46C742.986%201492.67%20740.245%201485%20737.229%201474.31H733.94C730.65%201486.09%20728.457%201491.85%20723.523%201504.18L698.304%201568.06Z'/%3E%3Cpath%20d='M541.013%201647.28V1558.19H445.618V1647.28H416.561V1449.09H445.618V1533.52H541.013V1449.09H570.07V1647.28H541.013Z'/%3E%3Cpath%20d='M269.736%201651.12C228.069%201651.12%20198.189%201631.11%20198.189%201588.35H226.973C228.343%201614.11%20244.791%201627.27%20271.381%201627.27C291.666%201627.27%20310.306%201616.03%20310.306%201594.1C310.306%201575.46%20297.971%201568.06%20280.427%201562.85L251.095%201554.35C226.424%201547.23%20202.575%201533.8%20202.575%201501.72C202.575%201459.78%20240.679%201444.71%20271.655%201444.71C309.484%201444.71%20335.8%201461.43%20336.622%201499.53H307.839C306.469%201479.24%20292.214%201467.73%20271.107%201467.73C248.902%201467.73%20231.359%201478.7%20231.359%201499.26C231.359%201515.16%20243.146%201523.65%20262.06%201529.14L289.199%201537.09C313.87%201544.21%20339.089%201557.37%20339.089%201591.36C339.089%201629.46%20308.936%201651.12%20269.736%201651.12Z'/%3E%3C/g%3E%3C/svg%3E" />
+              <source srcset="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1920'%20height='1080'%20viewBox='0%200%201920%201080'%3E%3Crect%20width='1920'%20height='1080'%20fill='%23aeb1a5'/%3E%3Cg%20fill='%23fff'%20transform='translate(960%20540)%20scale(1.03125)%20translate(-960%20-540)'%3E%3Cpath%20d='M761.3633%20580.7601L795.6632%20499.4543L809.4953%20499.4543L841.8825%20580.7601L829.1744%20580.7601L820.6281%20558.1571L782.8422%20558.1571L773.8458%20580.7601L761.3633%20580.7601ZM786.7785%20548.2602L816.8047%20548.2602L806.9088%20522.1712C805.1089%20517.3355%20803.9848%20514.1859%20802.7469%20509.8005L801.3983%20509.8005C800.0486%20514.6361%20799.1491%20516.9981%20797.1246%20522.0583L786.7785%20548.2602Z'/%3E%3Cpath%20d='M685.2082%20580.7601L685.2082%20499.4543L697.1286%20499.4543L697.1286%20570.1894L740.3112%20570.1894L740.3112%20580.7601L685.2082%20580.7601Z'/%3E%3Cpath%20d='M618.3179%20582.3395C593.5776%20582.3395%20581.9945%20564.7967%20581.9945%20540.1682C581.9945%20517.4524%20592.4535%20497.6605%20618.3179%20497.6605C644.1833%20497.6605%20654.6413%20517.4524%20654.6413%20540.1682C654.6413%20564.7967%20643.0582%20582.3395%20618.3179%20582.3395ZM618.3179%20572.6682C636.0863%20572.6682%20642.2716%20557.9366%20642.2716%20539.8308C642.2716%20522.7383%20636.3109%20507.3308%20618.3179%20507.3308C600.3249%20507.3308%20594.3652%20522.7383%20594.3652%20539.8308C594.3652%20557.9366%20600.5495%20572.6682%20618.3179%20572.6682Z'/%3E%3Cpath%20d='M526.5988%20582.3395C509.5053%20582.3395%20497.2474%20574.1307%20497.2474%20556.5869L509.0551%20556.5869C509.6171%20567.1577%20516.3645%20572.5564%20527.2727%20572.5564C535.5953%20572.5564%20543.2421%20567.9453%20543.2421%20558.9488C543.2421%20551.302%20538.1809%20548.2652%20530.9843%20546.1289L518.951%20542.6429C508.8305%20539.719%20499.0463%20534.2085%20499.0463%20521.0512C499.0463%20503.8448%20514.6784%20497.6605%20527.3855%20497.6605C542.9047%20497.6605%20553.7001%20504.5197%20554.0375%20520.1517L542.2299%20520.1517C541.6679%20511.8291%20535.8199%20507.1062%20527.1609%20507.1062C518.0516%20507.1062%20510.855%20511.6045%20510.855%20520.0389C510.855%20526.5617%20515.6896%20530.0477%20523.4493%20532.2968L534.5831%20535.5582C544.7036%20538.4821%20555.0498%20543.8798%20555.0498%20557.8238C555.0498%20573.4558%20542.6791%20582.3395%20526.5988%20582.3395Z'/%3E%3Cpath%20d='M452.5587%20580.7601L452.5587%20499.4543L464.7038%20499.4543L464.7038%20580.7601L452.5587%20580.7601Z'/%3E%3Cpath%20d='M337.696%20580.7601L337.696%20499.4543L357.4888%20499.4543L372.6697%20552.3092C373.9065%20556.47%20375.0316%20561.3057%20375.931%20566.4788L377.3935%20566.4788C378.1802%20561.5303%20379.1924%20557.5941%20380.7667%20552.421L396.3977%20499.4543L415.403%20499.4543L415.403%20580.7601L404.2702%20580.7601L404.7204%20523.7454C404.7204%20519.6964%20404.8322%20515.5356%20405.1696%20508.4508L403.7081%20508.4508C402.6959%20512.8373%20401.5708%20517.1099%20400.2222%20521.4963L382.2292%20580.7601L370.6462%20580.7601L352.9906%20522.0583C351.7527%20517.8975%20350.9661%20514.4115%20349.7292%20508.6754L348.2667%20508.6754C348.6041%20515.0864%20348.6041%20520.5959%20348.6041%20525.4315L349.0544%20580.7601L337.696%20580.7601Z'/%3E%3Cpath%20d='M288.2844%20580.7601L288.2844%20499.4543L300.4305%20499.4543L300.4305%20580.7601L288.2844%20580.7601Z'/%3E%3Cpath%20d='M231.6976%20509.8005L231.6976%20580.7601L219.7771%20580.7601L219.7771%20509.8005L192%20509.8005L192%20499.4543L259.4737%20499.4543L259.4737%20509.8005L231.6976%20509.8005Z'/%3E%3Cpath%20d='M1647.4768%20580.7601L1681.7776%20499.4543L1695.6098%20499.4543L1728%20580.7601L1715.2858%20580.7601L1706.7385%20558.1571L1668.9517%20558.1571L1659.9572%20580.7601L1647.4768%20580.7601ZM1672.895%20548.2602L1702.9172%20548.2602L1693.0182%20522.1712C1691.2193%20517.3355%201690.1013%20514.1859%201688.8614%20509.8005L1687.5097%20509.8005C1686.158%20514.6361%201685.2636%20516.9981%201683.2411%20522.0583L1672.895%20548.2602Z'/%3E%3Cpath%20d='M1594.2621%20580.7601L1594.2621%20548.1484L1561.7601%20499.4543L1576.385%20499.4543L1591.7924%20523.7454C1594.2621%20527.6806%201597.9717%20533.7532%201600.4515%20538.5888L1601.793%20538.5888C1604.3847%20533.7532%201607.0881%20529.2549%201610.7977%20523.7454L1627.2113%20499.4543L1640.4845%20499.4543L1606.4072%20548.1484L1606.4072%20580.7601L1594.2621%20580.7601Z'/%3E%3Cpath%20d='M1473.8482%20580.7601L1473.8482%20499.4543L1491.5017%20499.4543L1519.166%20553.0958C1521.7475%20558.1571%201523.8919%20562.9918%201525.6908%20567.3782L1527.0323%20567.3782C1526.3616%20555.0075%201526.138%20546.4613%201526.0262%20536.1151L1525.4672%20499.4543L1537.2667%20499.4543L1537.2667%20580.7601L1521.8593%20580.7601L1493.7478%20527.2314C1490.2618%20520.5959%201488.2393%20516.2104%201485.8814%20510.3625L1484.5297%20510.3625C1485.0887%20527.5688%201485.2005%20537.4648%201485.3123%20550.2847L1485.6579%20580.7601L1473.8482%20580.7601Z'/%3E%3Cpath%20d='M1366.3619%20580.7601L1400.6628%20499.4543L1414.4949%20499.4543L1446.875%20580.7601L1434.1709%20580.7601L1425.6237%20558.1571L1387.8368%20558.1571L1378.8423%20580.7601L1366.3619%20580.7601ZM1391.77%20548.2602L1421.8023%20548.2602L1411.9033%20522.1712C1410.1044%20517.3355%201408.9763%20514.1859%201407.7466%20509.8005L1406.3948%20509.8005C1405.0431%20514.6361%201404.1488%20516.9981%201402.1161%20522.0583L1391.77%20548.2602Z'/%3E%3Cpath%20d='M1314.8953%20582.3395C1297.8008%20582.3395%201285.5439%20574.1307%201285.5439%20556.5869L1297.3536%20556.5869C1297.9126%20567.1577%201304.6609%20572.5564%201315.5762%20572.5564C1323.8898%20572.5564%201331.5427%20567.9453%201331.5427%20558.9488C1331.5427%20551.302%201326.4814%20548.2652%201319.2858%20546.1289L1307.2526%20542.6429C1297.13%20539.719%201287.3428%20534.2085%201287.3428%20521.0512C1287.3428%20503.8448%201302.9738%20497.6605%201315.688%20497.6605C1331.2073%20497.6605%201342.0006%20504.5197%201342.336%20520.1517L1330.5264%20520.1517C1329.9674%20511.8291%201324.1235%20507.1062%201315.4645%20507.1062C1306.348%20507.1062%201299.1525%20511.6045%201299.1525%20520.0389C1299.1525%20526.5617%201303.9902%20530.0477%201311.7447%20532.2968L1322.8836%20535.5582C1333.0062%20538.4821%201343.3523%20543.8798%201343.3523%20557.8238C1343.3523%20573.4558%201330.9837%20582.3395%201314.8953%20582.3395Z'/%3E%3Cpath%20d='M1184.247%20580.7601L1218.5479%20499.4543L1232.3801%20499.4543L1264.7601%20580.7601L1252.0561%20580.7601L1243.5088%20558.1571L1205.7219%20558.1571L1196.7275%20580.7601L1184.247%20580.7601ZM1209.6551%20548.2602L1239.6874%20548.2602L1229.7885%20522.1712C1227.9896%20517.3355%201226.8614%20514.1859%201225.6317%20509.8005L1224.28%20509.8005C1222.9283%20514.6361%201222.0339%20516.9981%201220.0013%20522.0583L1209.6551%20548.2602Z'/%3E%3Cpath%20d='M1145.1288%20580.7601L1145.1288%20544.2121L1106.0003%20544.2121L1106.0003%20580.7601L1094.0789%20580.7601L1094.0789%20499.4543L1106.0003%20499.4543L1106.0003%20534.0906L1145.1288%20534.0906L1145.1288%20499.4543L1157.0502%20499.4543L1157.0502%20580.7601L1145.1288%20580.7601Z'/%3E%3Cpath%20d='M1033.8455%20582.3395C1016.752%20582.3395%201004.4941%20574.1307%201004.4941%20556.5869L1016.3017%20556.5869C1016.8648%20567.1577%201023.6121%20572.5564%201034.5203%20572.5564C1042.842%20572.5564%201050.4888%20567.9453%201050.4888%20558.9488C1050.4888%20551.302%201045.4285%20548.2652%201038.2309%20546.1289L1026.1987%20542.6429C1016.0771%20539.719%201006.293%20534.2085%201006.293%20521.0512C1006.293%20503.8448%201021.9251%20497.6605%201034.6321%20497.6605C1050.1534%20497.6605%201060.9468%20504.5197%201061.2821%20520.1517L1049.4725%20520.1517C1048.9135%20511.8291%201043.0666%20507.1062%201034.4075%20507.1062C1025.2982%20507.1062%201018.1016%20511.6045%201018.1016%20520.0389C1018.1016%20526.5617%201022.9373%20530.0477%201030.6969%20532.2968L1041.8297%20535.5582C1051.9523%20538.4821%201062.2985%20543.8798%201062.2985%20557.8238C1062.2985%20573.4558%201049.9298%20582.3395%201033.8455%20582.3395Z'/%3E%3C/g%3E%3C/svg%3E" />
+              <img alt="Timisola Shasanya Identity" />
+            </picture>
+          </div>
+        </div>
+      </label>
+
+      <label theme="light">
+        <input type="radio" name="item" />
+        <div class="incrementor"></div>
+        <div class="information">
+          <tt>Identity design for Timisola Shasanya, 2026</tt>
+        </div>
+        <div class="tab">
+          <img loading="lazy" alt="Timisola Shasanya Concept Thumbnail" src="./content/timisola_shasanya/desktop/timisola_shasanya-thumb.webp" />
+          <div></div>
+        </div>
+        <div class="content">
+          <div class="concept">
+            <p>the logotype is set in univers as adapted for the selectric typewriter. akin to timisola’s practice, the type is not a symbol of migration; it is the result.</p>
+          </div>
+        </div>
+      </label>
+
+      <!-- <label theme="dark">
+        <input type="radio" name="item" />
+        <div class="incrementor"></div>
+        <div class="information">
+          <tt>Identity design for Timisola Shasanya, 2026</tt>
+        </div>
+        <div class="tab">
+          <img loading="lazy" alt="Timisola Shasanya Identity Construction Thumbnail" src="./content/timisola_shasanya_construction/desktop/timisola_shasanya_construction-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
           <picture>
-            <source media="(max-width: 1080px)" srcset="data:image/svg+xml,%3Csvg%20width='2160'%20height='2700'%20viewBox='0%200%202160%202700'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3E%3Cg%20clip-path='url(%23clip0_3115_2657)'%3E%3Crect%20width='2160'%20height='2700'%20fill='%23EEEEEE'/%3E%3Cpath%20d='M1572.55%201671.3C1590.4%201681.61%201587.91%201708.41%201568.71%201715.91C1500.44%201742.58%201426.71%201778%201352.01%201821.12C1277.32%201864.25%201209.79%201910.39%201152.56%201956.17C1136.46%201969.05%201112.01%201957.81%201112.01%201937.2L1112.01%201433.12C1112.01%201420.8%201125.34%201413.11%201136.01%201419.26L1572.55%201671.3Z'%20fill='white'/%3E%3Cpath%20d='M1048.01%201937.19C1048.01%201957.8%201023.55%201969.04%201007.46%201956.16C950.226%201910.38%20882.694%201864.23%20808.003%201821.11C733.315%201777.99%20659.586%201742.58%20591.324%201715.91C572.124%201708.41%20569.631%201681.61%20587.483%201671.3L1024.01%201419.28C1034.67%201413.12%201048.01%201420.82%201048.01%201433.13V1937.19Z'%20fill='white'/%3E%3Cpath%20d='M992.015%201336.13C1002.68%201342.29%201002.68%201357.68%20992.015%201363.84L555.483%201615.88C537.631%201626.18%20515.67%201610.62%20518.773%201590.25C529.806%201517.79%20536.005%201436.24%20536.005%201349.99C536.005%201263.74%20529.805%201182.18%20518.77%201109.73C515.667%201089.35%20537.628%201073.79%20555.48%201084.1L992.015%201336.13Z'%20fill='white'/%3E%3Cpath%20d='M1604.53%201084.11C1622.38%201073.81%201644.34%201089.36%201641.24%201109.74C1630.2%201182.19%201624.01%201263.75%201624.01%201349.99C1624.01%201436.23%201630.2%201517.78%201641.23%201590.23C1644.34%201610.61%201622.38%201626.17%201604.53%201615.86L1168.02%201363.84C1157.35%201357.68%201157.35%201342.29%201168.02%201336.13L1604.53%201084.11Z'%20fill='white'/%3E%3Cpath%20d='M1112.01%20762.805C1112.01%20742.192%201136.46%20730.952%201152.56%20743.829C1209.79%20789.609%201277.32%20835.756%201352%20878.877C1426.69%20921.999%201500.42%20957.408%201568.69%20984.08C1587.89%20991.582%201590.38%201018.38%201572.53%201028.69L1136.01%201280.71C1125.34%201286.87%201112.01%201279.17%201112.01%201266.86V762.805Z'%20fill='white'/%3E%3Cpath%20d='M1048.01%201266.84C1048.01%201279.16%201034.67%201286.86%201024.01%201280.7L587.497%201028.68C569.646%201018.38%20572.138%20991.577%20591.338%20984.075C659.594%20957.404%20733.316%20921.996%20807.998%20878.879C882.691%20835.755%20950.224%20789.606%201007.46%20743.822C1023.55%20730.945%201048.01%20742.185%201048.01%20762.799V1266.84Z'%20fill='white'/%3E%3Cpath%20d='M1080%20-1850V4550'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cpath%20d='M3851.28%20-250L-1691.28%202950'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cpath%20d='M3851.28%202950L-1691.28%20-250.001'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='935.998'%20y='1605.99'%20width='16'%20height='16'%20transform='rotate(-180%20935.998%201605.99)'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='951.998'%20y='1589.99'%20width='16'%20height='16'%20transform='rotate(90%20951.998%201589.99)'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='919.998'%20y='1557.99'%20width='32.0026'%20height='32'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='871.998'%20y='1557.99'%20width='47.9991'%20height='48.0012'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='871.998'%20y='1605.99'%20width='80'%20height='80'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='951.998'%20y='1557.99'%20width='128'%20height='128'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='871.998'%20y='1349.99'%20width='208'%20height='208'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='535.998'%20y='1349.99'%20width='336.003'%20height='335.992'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='535.998'%20y='1685.99'%20width='544'%20height='544'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='1080'%20y='1349.99'%20width='880'%20height='880'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Cpath%20d='M935.998%201605.99C927.161%201605.99%20919.998%201598.83%20919.998%201589.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M951.998%201589.99C951.998%201598.83%20944.835%201605.99%20935.998%201605.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M919.998%201557.99C937.671%201557.99%20951.998%201572.32%20951.998%201589.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M919.998%201557.99C893.488%201557.99%20871.998%201579.48%20871.998%201605.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M871.998%201605.99C871.998%201650.17%20907.815%201685.99%20951.998%201685.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M1080%201557.99C1080%201628.68%201022.69%201685.99%20951.998%201685.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M871.998%201349.99C986.873%201349.99%201080%201443.12%201080%201557.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M871.998%201349.99C686.43%201349.99%20535.998%201500.42%20535.998%201685.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M535.998%201685.99C535.998%201986.44%20779.555%202229.99%201080%202229.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M1960%201349.99C1960%201836%201566.01%202229.99%201080%202229.99'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cellipse%20cx='367.998'%20cy='1350'%20rx='544'%20ry='168'%20transform='rotate(90%20367.998%201350)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='723.996'%20cy='1966.61'%20rx='544'%20ry='168'%20transform='rotate(30%20723.996%201966.61)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='1436'%20cy='1966.62'%20rx='544'%20ry='168'%20transform='rotate(-30%201436%201966.62)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='1792'%20cy='1350'%20rx='544'%20ry='168'%20transform='rotate(90%201792%201350)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='1436'%20cy='733.387'%20rx='544'%20ry='168'%20transform='rotate(30%201436%20733.387)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='723.991'%20cy='733.391'%20rx='544'%20ry='168'%20transform='rotate(-30%20723.991%20733.391)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='1048'%20y='-1850'%20width='64'%20height='6400'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='3835.28'%20y='-277.713'%20width='64'%20height='6400'%20transform='rotate(60%203835.28%20-277.713)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='3867.28'%20y='2922.29'%20width='64'%20height='6400'%20transform='rotate(120%203867.28%202922.29)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cpath%20d='M530.228%201685.98L536.001%201691.76L541.775%201685.98L536.001%201680.21L530.228%201685.98ZM877.773%201685.98L872%201680.21L866.226%201685.98L872%201691.76L877.773%201685.98ZM536.001%201685.98V1686.98H872V1685.98V1684.98H536.001V1685.98Z'%20fill='black'/%3E%3Cpath%20d='M914.225%201557.99L919.999%201563.76L925.772%201557.99L919.999%201552.22L914.225%201557.99ZM957.773%201557.99L951.999%201552.22L946.226%201557.99L951.999%201563.76L957.773%201557.99ZM919.999%201557.99V1558.99H951.999V1557.99V1556.99H919.999V1557.99Z'%20fill='black'/%3E%3Cpath%20d='M871.999%201552.22L866.226%201558L871.999%201563.77L877.773%201558L871.999%201552.22ZM871.999%201611.77L877.773%201606L871.999%201600.22L866.226%201606L871.999%201611.77ZM871.999%201558H870.999V1606H871.999H872.999V1558H871.999Z'%20fill='black'/%3E%3Cpath%20d='M935.999%201542L934.999%201542L934.999%201544L935.999%201544L936.999%201544L936.999%201542L935.999%201542ZM935.999%201548L934.999%201548L934.999%201552L935.999%201552L936.999%201552L936.999%201548L935.999%201548ZM935.999%201556L934.999%201556L934.999%201558L935.999%201558L936.999%201558L936.999%201556L935.999%201556Z'%20fill='black'/%3E%3Cpath%20d='M855.999%201582V1582.5H857.999V1582V1581.5H855.999V1582ZM861.999%201582V1582.5H865.999V1582V1581.5H861.999V1582ZM869.999%201582V1582.5H871.999V1582V1581.5H869.999V1582Z'%20fill='black'/%3E%3Cpath%20d='M1965.77%201350L1960%201344.22L1954.23%201350L1960%201355.77L1965.77%201350ZM1074.23%201350L1080%201355.77L1085.77%201350L1080%201344.22L1074.23%201350ZM1960%201350L1960%201349L1080%201349L1080%201350L1080%201351L1960%201351L1960%201350Z'%20fill='black'/%3E%3Cpath%20d='M530.226%201350L535.999%201355.77L541.773%201350L535.999%201344.22L530.226%201350ZM1085.77%201350L1080%201344.22L1074.23%201350L1080%201355.77L1085.77%201350ZM535.999%201350V1351L1080%201351V1350V1349L535.999%201349V1350Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(683%201662.98)'%20fill='black'/%3E%3Cpath%20d='M704.048%201698.38C696.488%201698.38%20694.328%201695.22%20694.328%201684.42C694.328%201673.58%20696.488%201670.38%20704.008%201670.38C709.328%201670.38%20711.608%201671.98%20712.088%201677.38H708.688C708.088%201673.9%20706.888%201673.3%20704.208%201673.3C699.168%201673.3%20697.768%201675.7%20697.768%201684.34C697.768%201693.02%20699.168%201695.46%20704.088%201695.46C707.208%201695.46%20708.408%201694.5%20708.928%201691.58H712.328C711.848%201696.82%20709.408%201698.38%20704.048%201698.38Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(914.999%201496)'%20fill='black'/%3E%3Cpath%20d='M926.127%201531V1503.8H929.567V1515.24H940.447V1503.8H943.887V1531H940.447V1518.4H929.567V1531H926.127Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(813.999%201558)'%20fill='black'/%3E%3Cpath%20d='M827.167%201593V1589.84H832.287V1568.96H827.447V1565.8H840.567V1568.96H835.727V1589.84H840.807V1593H827.167Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(1499%201327)'%20fill='black'/%3E%3Cpath%20d='M1508.65%201362L1516.45%201334.8H1521.65L1529.45%201362H1526.05L1524.05%201355.12H1514.01L1512.05%201362H1508.65ZM1514.81%201352.12H1523.29L1519.21%201337.72H1518.89L1514.81%201352.12Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(787.003%201327)'%20fill='black'/%3E%3Cpath%20d='M805.411%201362.32C802.811%201362.32%20801.251%201362.24%20798.611%201362L798.611%201334.8C801.731%201334.64%20802.971%201334.6%20804.051%201334.6C812.491%201334.6%20815.011%201336.24%20815.011%201341.8C815.011%201345.6%20814.131%201346.92%20811.211%201347.6V1347.84C815.011%201348.92%20816.131%201350.52%20816.131%201354.8C816.131%201360.6%20813.691%201362.32%20805.411%201362.32ZM801.971%201359.08C803.571%201359.28%20804.611%201359.32%20806.451%201359.28C811.251%201359.16%20812.691%201358.04%20812.691%201354.4C812.691%201350.56%20811.411%201349.44%20807.131%201349.44H801.971L801.971%201359.08ZM801.971%201346.48H808.091C810.851%201346.36%20811.651%201345.4%20811.651%201342.2C811.651%201339%20810.651%201337.96%20807.211%201337.72C805.411%201337.56%20804.211%201337.56%20801.971%201337.64L801.971%201346.48Z'%20fill='white'/%3E%3Cpath%20d='M194.226%201349.92L199.999%201355.7L205.773%201349.92L199.999%201344.15L194.226%201349.92ZM541.765%201349.92L535.991%201344.15L530.218%201349.92L535.991%201355.7L541.765%201349.92ZM199.999%201349.92V1350.92L535.991%201350.92V1349.92V1348.92L199.999%201348.92V1349.92Z'%20fill='black'/%3E%3Cpath%20d='M366.994%201344.15L361.221%201349.93L366.994%201355.7L372.768%201349.93L366.994%201344.15ZM366.994%201899.7L372.768%201893.93L366.994%201888.15L361.221%201893.93L366.994%201899.7ZM366.994%201349.93L365.994%201349.93L365.994%201893.93L366.994%201893.93L367.994%201893.93L367.994%201349.93L366.994%201349.93Z'%20fill='black'/%3E%3Cpath%20d='M366.989%20800.225L361.215%20805.998L366.989%20811.772L372.762%20805.998L366.989%20800.225ZM366.989%201355.77L372.762%201350L366.989%201344.23L361.215%201350L366.989%201355.77ZM366.989%20805.998L365.989%20805.998L365.989%201350L366.989%201350L367.989%201350L367.989%20805.998L366.989%20805.998Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(345.995%201599.92)'%20fill='black'/%3E%3Cpath%20d='M364.402%201635.24C361.802%201635.24%20360.242%201635.16%20357.602%201634.92L357.602%201607.72C360.722%201607.56%20361.962%201607.52%20363.042%201607.52C371.482%201607.52%20374.002%201609.16%20374.002%201614.72C374.002%201618.52%20373.122%201619.84%20370.202%201620.52V1620.76C374.002%201621.84%20375.122%201623.44%20375.122%201627.72C375.122%201633.52%20372.682%201635.24%20364.402%201635.24ZM360.962%201632C362.562%201632.2%20363.602%201632.24%20365.442%201632.2C370.242%201632.08%20371.682%201630.96%20371.682%201627.32C371.682%201623.48%20370.402%201622.36%20366.122%201622.36H360.962L360.962%201632ZM360.962%201619.4H367.082C369.842%201619.28%20370.642%201618.32%20370.642%201615.12C370.642%201611.92%20369.642%201610.88%20366.202%201610.64C364.402%201610.48%20363.202%201610.48%20360.962%201610.56L360.962%201619.4Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(345.996%201055.92)'%20fill='black'/%3E%3Cpath%20d='M364.403%201091.24C361.803%201091.24%20360.243%201091.16%20357.603%201090.92L357.603%201063.72C360.723%201063.56%20361.963%201063.52%20363.043%201063.52C371.483%201063.52%20374.003%201065.16%20374.003%201070.72C374.003%201074.52%20373.123%201075.84%20370.203%201076.52V1076.76C374.003%201077.84%20375.123%201079.44%20375.123%201083.72C375.123%201089.52%20372.683%201091.24%20364.403%201091.24ZM360.963%201088C362.563%201088.2%20363.603%201088.24%20365.443%201088.2C370.243%201088.08%20371.683%201086.96%20371.683%201083.32C371.683%201079.48%20370.403%201078.36%20366.123%201078.36H360.963L360.963%201088ZM360.963%201075.4H367.083C369.843%201075.28%20370.643%201074.32%20370.643%201071.12C370.643%201067.92%20369.643%201066.88%20366.203%201066.64C364.403%201066.48%20363.203%201066.48%20360.963%201066.56L360.963%201075.4Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(346.995%201327.92)'%20fill='black'/%3E%3Cpath%20d='M368.043%201363.32C360.483%201363.32%20358.323%201360.16%20358.323%201349.36C358.323%201338.52%20360.483%201335.32%20368.003%201335.32C373.323%201335.32%20375.603%201336.92%20376.083%201342.32H372.683C372.083%201338.84%20370.883%201338.24%20368.203%201338.24C363.163%201338.24%20361.763%201340.64%20361.763%201349.28C361.763%201357.96%20363.163%201360.4%20368.083%201360.4C371.203%201360.4%20372.403%201359.44%20372.923%201356.52H376.323C375.843%201361.76%20373.403%201363.32%20368.043%201363.32Z'%20fill='white'/%3E%3Ccircle%20cx='1064'%20cy='1200'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='1032'%20cy='1266.79'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='599.222'%20cy='1007.16'%20r='24'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='1096'%20cy='1200'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M1016%201200L1016%201200.5L1018%201200.5L1018%201200L1018%201199.5L1016%201199.5L1016%201200ZM1022%201200L1022%201200.5L1026%201200.5L1026%201200L1026%201199.5L1022%201199.5L1022%201200ZM1030%201200L1030%201200.5L1034%201200.5L1034%201200L1034%201199.5L1030%201199.5L1030%201200ZM1038%201200L1038%201200.5L1042%201200.5L1042%201200L1042%201199.5L1038%201199.5L1038%201200ZM1046%201200L1046%201200.5L1048%201200.5L1048%201200L1048%201199.5L1046%201199.5L1046%201200Z'%20fill='black'/%3E%3Cpath%20d='M623.222%201007.16L623.222%201007.66L625.222%201007.66L625.222%201007.16L625.222%201006.66L623.222%201006.66L623.222%201007.16ZM629.222%201007.16L629.222%201007.66L633.222%201007.66L633.222%201007.16L633.222%201006.66L629.222%201006.66L629.222%201007.16ZM637.222%201007.16L637.222%201007.66L641.222%201007.66L641.222%201007.16L641.222%201006.66L637.222%201006.66L637.222%201007.16ZM645.222%201007.16L645.222%201007.66L649.222%201007.66L649.222%201007.16L649.222%201006.66L645.222%201006.66L645.222%201007.16ZM653.222%201007.16L653.222%201007.66L655.222%201007.66L655.222%201007.16L655.222%201006.66L653.222%201006.66L653.222%201007.16Z'%20fill='black'/%3E%3Cpath%20d='M1006.41%201223L1005.98%201223.25L1007.05%201225.1L1007.48%201224.85L1007.92%201224.6L1006.85%201222.75L1006.41%201223ZM1009.62%201228.56L1009.19%201228.81L1011.33%201232.52L1011.77%201232.27L1012.2%201232.02L1010.06%201228.31L1009.62%201228.56ZM1013.91%201235.98L1013.47%201236.23L1015.61%201239.93L1016.05%201239.68L1016.48%201239.43L1014.34%201235.73L1013.91%201235.98ZM1018.19%201243.39L1017.75%201243.64L1019.89%201247.35L1020.33%201247.1L1020.76%201246.85L1018.62%201243.14L1018.19%201243.39ZM1022.47%201250.81L1022.03%201251.06L1023.11%201252.91L1023.54%201252.66L1023.97%201252.41L1022.9%201250.56L1022.47%201250.81Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(973.998%201177)'%20fill='black'/%3E%3Cpath%20d='M985.126%201212V1184.8H988.566V1196.24H999.446V1184.8H1002.89V1212H999.446V1199.4H988.566V1212H985.126Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(655.222%20984.16)'%20fill='black'/%3E%3Cpath%20d='M668.389%201019.16V1016H673.509V995.12H668.669V991.96H681.789V995.12H676.949V1016H682.029V1019.16H668.389Z'%20fill='white'/%3E%3C/g%3E%3Cdefs%3E%3CclipPath%20id='clip0_3115_2657'%3E%3Crect%20width='2160'%20height='2700'%20fill='white'/%3E%3C/clipPath%3E%3C/defs%3E%3C/svg%3E" />
-            <source srcset="data:image/svg+xml,%3Csvg%20width='5120'%20height='2880'%20viewBox='0%200%205120%202880'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3E%3Cg%20clip-path='url(%23clip0_3081_1993)'%3E%3Crect%20width='5120'%20height='2880'%20fill='%23EEEEEE'/%3E%3Cpath%20d='M3052.55%201761.31C3070.4%201771.61%203067.91%201798.41%203048.71%201805.91C2980.44%201832.59%202906.71%201868%202832.01%201911.13C2757.32%201954.25%202689.79%202000.4%202632.56%202046.18C2616.46%202059.05%202592.01%202047.81%202592.01%202027.2L2592%201523.12C2592%201510.81%202605.34%201503.11%202616%201509.27L3052.55%201761.31Z'%20fill='white'/%3E%3Cpath%20d='M2528.01%202027.19C2528.01%202047.81%202503.55%202059.05%202487.46%202046.17C2430.22%202000.39%202362.69%201954.24%202288%201911.12C2213.31%201867.99%202139.59%201832.58%202071.32%201805.91C2052.12%201798.41%202049.63%201771.61%202067.48%201761.31L2504.01%201509.28C2514.67%201503.12%202528.01%201510.82%202528.01%201523.14V2027.19Z'%20fill='white'/%3E%3Cpath%20d='M2472.01%201426.13C2482.68%201432.29%202482.68%201447.69%202472.01%201453.85L2035.48%201705.88C2017.63%201716.19%201995.67%201700.63%201998.77%201680.25C2009.8%201607.8%202016%201526.24%202016%201440C2016%201353.75%202009.8%201272.19%201998.77%201199.73C1995.67%201179.35%202017.63%201163.79%202035.48%201174.1L2472.01%201426.13Z'%20fill='white'/%3E%3Cpath%20d='M3084.53%201174.12C3102.38%201163.81%203124.34%201179.37%203121.23%201199.74C3110.2%201272.2%203104%201353.75%203104%201440C3104%201526.24%203110.2%201607.79%203121.23%201680.24C3124.34%201700.61%203102.38%201716.17%203084.52%201705.87L2648.01%201453.85C2637.35%201447.69%202637.35%201432.29%202648.01%201426.13L3084.53%201174.12Z'%20fill='white'/%3E%3Cpath%20d='M2592.01%20852.809C2592.01%20832.196%202616.46%20820.956%202632.56%20833.833C2689.79%20879.613%202757.31%20925.76%202832%20968.881C2906.69%201012%202980.42%201047.41%203048.69%201074.08C3067.89%201081.59%203070.38%201108.38%203052.53%201118.69L2616.01%201370.72C2605.34%201376.87%202592.01%201369.18%202592.01%201356.86V852.809Z'%20fill='white'/%3E%3Cpath%20d='M2528.01%201356.85C2528.01%201369.16%202514.67%201376.86%202504.01%201370.7L2067.5%201118.69C2049.64%201108.38%202052.14%201081.58%202071.34%201074.08C2139.59%201047.41%202213.31%201012%202288%20968.883C2362.69%20925.759%202430.22%20879.609%202487.46%20833.826C2503.55%20820.949%202528.01%20832.189%202528.01%20852.803V1356.85Z'%20fill='white'/%3E%3Cpath%20d='M2560%20-1760V4640'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cpath%20d='M5331.28%20-159.996L-211.282%203040'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cpath%20d='M5331.28%203040L-211.283%20-159.997'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='1848'%20cy='1440'%20rx='544'%20ry='168'%20transform='rotate(90%201848%201440)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='2203.99'%20cy='2056.61'%20rx='544'%20ry='168'%20transform='rotate(30%202203.99%202056.61)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='2916'%20cy='2056.62'%20rx='544'%20ry='168'%20transform='rotate(-30%202916%202056.62)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='2915.99'%20cy='823.391'%20rx='544'%20ry='168'%20transform='rotate(30%202915.99%20823.391)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='2203.99'%20cy='823.395'%20rx='544'%20ry='168'%20transform='rotate(-30%202203.99%20823.395)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Cellipse%20cx='3272'%20cy='1440'%20rx='544'%20ry='168'%20transform='rotate(90%203272%201440)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='2528'%20y='-1760'%20width='64'%20height='6400'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='5315.28'%20y='-187.709'%20width='64'%20height='6400'%20transform='rotate(60%205315.28%20-187.709)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='5347.28'%20y='3012.29'%20width='64'%20height='6400'%20transform='rotate(120%205347.28%203012.29)'%20stroke='%23999999'%20stroke-width='0.5'/%3E%3Crect%20x='2416'%20y='1696'%20width='16'%20height='16'%20transform='rotate(-180%202416%201696)'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2432'%20y='1680'%20width='16'%20height='16'%20transform='rotate(90%202432%201680)'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2400'%20y='1648'%20width='32.0026'%20height='32'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2352'%20y='1648'%20width='47.9991'%20height='48.0012'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2352'%20y='1696'%20width='80'%20height='80'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2432'%20y='1648'%20width='128'%20height='128'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2352'%20y='1440'%20width='208'%20height='208'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2016'%20y='1440'%20width='336.003'%20height='335.992'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2016'%20y='1776'%20width='544'%20height='544'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Crect%20x='2560'%20y='1440'%20width='880'%20height='880'%20stroke='black'%20style='mix-blend-mode:multiply'%20stroke-width='2'/%3E%3Cpath%20d='M2416%201696C2407.16%201696%202400%201688.83%202400%201680'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2432%201680C2432%201688.83%202424.83%201696%202416%201696'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2400%201648C2417.67%201648%202432%201662.32%202432%201680'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2400%201648C2373.49%201648%202352%201669.49%202352%201696'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2352%201696C2352%201740.18%202387.81%201776%202432%201776'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2560%201648C2560%201718.69%202502.69%201776%202432%201776'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2352%201440C2466.87%201440%202560%201533.12%202560%201648'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2352%201440C2166.43%201440%202016%201590.43%202016%201776'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2016%201776C2016%202076.44%202259.55%202320%202560%202320'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M3440%201440C3440%201926.01%203046.01%202320%202560%202320'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M1674.22%201439.93L1680%201445.7L1685.77%201439.93L1680%201434.15L1674.22%201439.93ZM2021.76%201439.93L2015.99%201434.15L2010.22%201439.93L2015.99%201445.7L2021.76%201439.93ZM1680%201439.93V1440.93L2015.99%201440.93V1439.93V1438.93L1680%201438.93V1439.93Z'%20fill='black'/%3E%3Cpath%20d='M1846.99%201434.15L1841.22%201439.93L1846.99%201445.7L1852.77%201439.93L1846.99%201434.15ZM1846.99%201989.7L1852.77%201983.93L1846.99%201978.16L1841.22%201983.93L1846.99%201989.7ZM1846.99%201439.93L1845.99%201439.93L1845.99%201983.93L1846.99%201983.93L1847.99%201983.93L1847.99%201439.93L1846.99%201439.93Z'%20fill='black'/%3E%3Cpath%20d='M1846.99%20890.226L1841.21%20896L1846.99%20901.774L1852.76%20896L1846.99%20890.226ZM1846.99%201445.77L1852.76%201440L1846.99%201434.23L1841.21%201440L1846.99%201445.77ZM1846.99%20896L1845.99%20896L1845.99%201440L1846.99%201440L1847.99%201440L1847.99%20896L1846.99%20896Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(1825.99%201689.93)'%20fill='black'/%3E%3Cpath%20d='M1844.4%201725.25C1841.8%201725.25%201840.24%201725.17%201837.6%201724.93L1837.6%201697.73C1840.72%201697.57%201841.96%201697.53%201843.04%201697.53C1851.48%201697.53%201854%201699.17%201854%201704.73C1854%201708.53%201853.12%201709.85%201850.2%201710.53V1710.77C1854%201711.85%201855.12%201713.45%201855.12%201717.73C1855.12%201723.53%201852.68%201725.25%201844.4%201725.25ZM1840.96%201722.01C1842.56%201722.21%201843.6%201722.25%201845.44%201722.21C1850.24%201722.09%201851.68%201720.97%201851.68%201717.33C1851.68%201713.49%201850.4%201712.37%201846.12%201712.37H1840.96L1840.96%201722.01ZM1840.96%201709.41H1847.08C1849.84%201709.29%201850.64%201708.33%201850.64%201705.13C1850.64%201701.93%201849.64%201700.89%201846.2%201700.65C1844.4%201700.49%201843.2%201700.49%201840.96%201700.57L1840.96%201709.41Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(1825.99%201145.92)'%20fill='black'/%3E%3Cpath%20d='M1844.4%201181.24C1841.8%201181.24%201840.24%201181.16%201837.6%201180.92L1837.6%201153.72C1840.72%201153.56%201841.96%201153.52%201843.04%201153.52C1851.48%201153.52%201854%201155.16%201854%201160.72C1854%201164.52%201853.12%201165.84%201850.2%201166.52V1166.76C1854%201167.84%201855.12%201169.44%201855.12%201173.72C1855.12%201179.52%201852.68%201181.24%201844.4%201181.24ZM1840.96%201178C1842.56%201178.2%201843.6%201178.24%201845.44%201178.2C1850.24%201178.08%201851.68%201176.96%201851.68%201173.32C1851.68%201169.48%201850.4%201168.36%201846.12%201168.36H1840.96L1840.96%201178ZM1840.96%201165.4H1847.08C1849.84%201165.28%201850.64%201164.32%201850.64%201161.12C1850.64%201157.92%201849.64%201156.88%201846.2%201156.64C1844.4%201156.48%201843.2%201156.48%201840.96%201156.56L1840.96%201165.4Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(1826.99%201417.93)'%20fill='black'/%3E%3Cpath%20d='M1848.04%201453.33C1840.48%201453.33%201838.32%201450.17%201838.32%201439.37C1838.32%201428.53%201840.48%201425.33%201848%201425.33C1853.32%201425.33%201855.6%201426.93%201856.08%201432.33H1852.68C1852.08%201428.85%201850.88%201428.25%201848.2%201428.25C1843.16%201428.25%201841.76%201430.65%201841.76%201439.29C1841.76%201447.97%201843.16%201450.41%201848.08%201450.41C1851.2%201450.41%201852.4%201449.45%201852.92%201446.53H1856.32C1855.84%201451.77%201853.4%201453.33%201848.04%201453.33Z'%20fill='white'/%3E%3Ccircle%20cx='2544'%20cy='1290'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='2512'%20cy='1356.79'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='2079.22'%20cy='1097.16'%20r='24'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Ccircle%20cx='2576'%20cy='1290'%20r='16'%20stroke='black'%20stroke-dasharray='4%204'/%3E%3Cpath%20d='M2496%201290L2496%201290.5L2498%201290.5L2498%201290L2498%201289.5L2496%201289.5L2496%201290ZM2502%201290L2502%201290.5L2506%201290.5L2506%201290L2506%201289.5L2502%201289.5L2502%201290ZM2510%201290L2510%201290.5L2514%201290.5L2514%201290L2514%201289.5L2510%201289.5L2510%201290ZM2518%201290L2518%201290.5L2522%201290.5L2522%201290L2522%201289.5L2518%201289.5L2518%201290ZM2526%201290L2526%201290.5L2528%201290.5L2528%201290L2528%201289.5L2526%201289.5L2526%201290Z'%20fill='black'/%3E%3Cpath%20d='M2103.22%201097.16L2103.22%201097.66L2105.22%201097.66L2105.22%201097.16L2105.22%201096.66L2103.22%201096.66L2103.22%201097.16ZM2109.22%201097.16L2109.22%201097.66L2113.22%201097.66L2113.22%201097.16L2113.22%201096.66L2109.22%201096.66L2109.22%201097.16ZM2117.22%201097.16L2117.22%201097.66L2121.22%201097.66L2121.22%201097.16L2121.22%201096.66L2117.22%201096.66L2117.22%201097.16ZM2125.22%201097.16L2125.22%201097.66L2129.22%201097.66L2129.22%201097.16L2129.22%201096.66L2125.22%201096.66L2125.22%201097.16ZM2133.22%201097.16L2133.22%201097.66L2135.22%201097.66L2135.22%201097.16L2135.22%201096.66L2133.22%201096.66L2133.22%201097.16Z'%20fill='black'/%3E%3Cpath%20d='M2486.41%201313L2485.98%201313.25L2487.05%201315.1L2487.48%201314.85L2487.92%201314.6L2486.85%201312.75L2486.41%201313ZM2489.62%201318.56L2489.19%201318.81L2491.33%201322.52L2491.76%201322.27L2492.2%201322.02L2490.06%201318.31L2489.62%201318.56ZM2493.9%201325.98L2493.47%201326.23L2495.61%201329.93L2496.04%201329.68L2496.48%201329.43L2494.34%201325.73L2493.9%201325.98ZM2498.19%201333.39L2497.75%201333.64L2499.89%201337.35L2500.33%201337.1L2500.76%201336.85L2498.62%201333.14L2498.19%201333.39ZM2502.47%201340.81L2502.03%201341.06L2503.1%201342.91L2503.54%201342.66L2503.97%201342.41L2502.9%201340.56L2502.47%201340.81Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2454%201267)'%20fill='black'/%3E%3Cpath%20d='M2465.12%201302V1274.8H2468.56V1286.24H2479.44V1274.8H2482.88V1302H2479.44V1289.4H2468.56V1302H2465.12Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2135.22%201074.16)'%20fill='black'/%3E%3Cpath%20d='M2148.39%201109.16V1106H2153.51V1085.12H2148.67V1081.96H2161.79V1085.12H2156.95V1106H2162.03V1109.16H2148.39Z'%20fill='white'/%3E%3Cpath%20d='M2010.23%201775.99L2016%201781.76L2021.77%201775.99L2016%201770.21L2010.23%201775.99ZM2357.77%201775.99L2352%201770.21L2346.22%201775.99L2352%201781.76L2357.77%201775.99ZM2016%201775.99V1776.99H2352V1775.99V1774.99H2016V1775.99Z'%20fill='black'/%3E%3Cpath%20d='M2394.22%201647.99L2400%201653.77L2405.77%201647.99L2400%201642.22L2394.22%201647.99ZM2437.77%201647.99L2432%201642.22L2426.22%201647.99L2432%201653.77L2437.77%201647.99ZM2400%201647.99V1648.99H2432V1647.99V1646.99H2400V1647.99Z'%20fill='black'/%3E%3Cpath%20d='M2352%201642.23L2346.22%201648L2352%201653.77L2357.77%201648L2352%201642.23ZM2352%201701.77L2357.77%201696L2352%201690.23L2346.22%201696L2352%201701.77ZM2352%201648H2351V1696H2352H2353V1648H2352Z'%20fill='black'/%3E%3Cpath%20d='M2416%201632L2415%201632L2415%201634L2416%201634L2417%201634L2417%201632L2416%201632ZM2416%201638L2415%201638L2415%201642L2416%201642L2417%201642L2417%201638L2416%201638ZM2416%201646L2415%201646L2415%201648L2416%201648L2417%201648L2417%201646L2416%201646Z'%20fill='black'/%3E%3Cpath%20d='M2336%201672V1672.5H2338V1672V1671.5H2336V1672ZM2342%201672V1672.5H2346V1672V1671.5H2342V1672ZM2350%201672V1672.5H2352V1672V1671.5H2350V1672Z'%20fill='black'/%3E%3Cpath%20d='M3445.77%201440L3440%201434.23L3434.22%201440L3440%201445.77L3445.77%201440ZM2554.22%201440L2560%201445.77L2565.77%201440L2560%201434.23L2554.22%201440ZM3440%201440L3440%201439L2560%201439L2560%201440L2560%201441L3440%201441L3440%201440Z'%20fill='black'/%3E%3Cpath%20d='M2010.22%201440L2016%201445.77L2021.77%201440L2016%201434.23L2010.22%201440ZM2565.77%201440L2560%201434.23L2554.23%201440L2560%201445.77L2565.77%201440ZM2016%201440V1441L2560%201441V1440V1439L2016%201439V1440Z'%20fill='black'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2163%201752.99)'%20fill='black'/%3E%3Cpath%20d='M2184.05%201788.39C2176.49%201788.39%202174.33%201785.23%202174.33%201774.43C2174.33%201763.59%202176.49%201760.39%202184.01%201760.39C2189.33%201760.39%202191.61%201761.99%202192.09%201767.39H2188.69C2188.09%201763.91%202186.89%201763.31%202184.21%201763.31C2179.17%201763.31%202177.77%201765.71%202177.77%201774.35C2177.77%201783.03%202179.17%201785.47%202184.09%201785.47C2187.21%201785.47%202188.41%201784.51%202188.93%201781.59H2192.33C2191.85%201786.83%202189.41%201788.39%202184.05%201788.39Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2395%201586)'%20fill='black'/%3E%3Cpath%20d='M2406.12%201621V1593.8H2409.56V1605.24H2420.44V1593.8H2423.88V1621H2420.44V1608.4H2409.56V1621H2406.12Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2294%201648)'%20fill='black'/%3E%3Cpath%20d='M2307.16%201683V1679.84H2312.28V1658.96H2307.44V1655.8H2320.56V1658.96H2315.72V1679.84H2320.8V1683H2307.16Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2979%201417)'%20fill='black'/%3E%3Cpath%20d='M2988.64%201452L2996.44%201424.8H3001.64L3009.44%201452H3006.04L3004.04%201445.12H2994L2992.04%201452H2988.64ZM2994.8%201442.12H3003.28L2999.2%201427.72H2998.88L2994.8%201442.12Z'%20fill='white'/%3E%3Crect%20width='42'%20height='45'%20transform='translate(2267%201417)'%20fill='black'/%3E%3Cpath%20d='M2285.41%201452.32C2282.81%201452.32%202281.25%201452.24%202278.61%201452L2278.61%201424.8C2281.73%201424.64%202282.97%201424.6%202284.05%201424.6C2292.49%201424.6%202295.01%201426.24%202295.01%201431.8C2295.01%201435.6%202294.13%201436.92%202291.21%201437.6V1437.84C2295.01%201438.92%202296.13%201440.52%202296.13%201444.8C2296.13%201450.6%202293.69%201452.32%202285.41%201452.32ZM2281.97%201449.08C2283.57%201449.28%202284.61%201449.32%202286.45%201449.28C2291.25%201449.16%202292.69%201448.04%202292.69%201444.4C2292.69%201440.56%202291.41%201439.44%202287.13%201439.44H2281.97L2281.97%201449.08ZM2281.97%201436.48H2288.09C2290.85%201436.36%202291.65%201435.4%202291.65%201432.2C2291.65%201429%202290.65%201427.96%202287.21%201427.72C2285.41%201427.56%202284.21%201427.56%202281.97%201427.64L2281.97%201436.48Z'%20fill='white'/%3E%3C/g%3E%3Cdefs%3E%3CclipPath%20id='clip0_3081_1993'%3E%3Crect%20width='5120'%20height='2880'%20fill='white'/%3E%3C/clipPath%3E%3C/defs%3E%3C/svg%3E" />
-            <img class="cover"fetchpriority="low" alt="Rain Identity Construction" />
+            <source media="(max-width: 1080px)" srcset="./content/timisola_shasanya_construction/mobile/timisola_shasanya_construction.svg" />
+            <source srcset="./content/timisola_shasanya_construction/desktop/timisola_shasanya_construction.svg" />
+            <img class="cover" fetchpriority="low" alt="Timisola Shasanya Identity Construction" />
+          </picture>
+        </div>
+      </label> -->
+
+      <label theme="light">
+        <input type="radio" name="item" />
+        <div class="incrementor"></div>
+        <div class="information">
+          <tt>Identity design for Rain, 2026</tt>
+        </div>
+        <div class="tab">
+          <img loading="lazy" alt="Rain Identity Pattern Thumbnail" src="./content/rain_identity_pattern/desktop/rain_identity_pattern-thumb.webp" />
+          <div></div>
+        </div>
+        <div class="content">
+          <picture>
+            <source media="(max-width: 1080px)" srcset="./content/rain_identity_pattern/mobile/rain_identity_pattern.svg" />
+            <source srcset="./content/rain_identity_pattern/desktop/rain_identity_pattern.svg" />
+            <img class="cover" fetchpriority="low" alt="Rain Identity Pattern" />
           </picture>
         </div>
       </label>
 
-      <label theme="light" group="rain" subitem>
+
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Rain</tt>
+          <tt>Identity design for Rain, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain Identity Thumbnail" src="./content/rain_identity/desktop/rain_identity-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
-          <div class="video cover" data-src="rain_identity" data-poster="data:image/webp;base64,UklGRnoAAABXRUJQVlA4TG4AAAAvf8cNAQdQoux//wMCkqT/+wMj+p/xn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/97AQ=="><img /></div>
+          <div class="video cover" data-src="rain_identity"><img /></div>
         </div>
       </label>
 
-      <label theme="light" group="rain" subitem>
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Rain</tt>
+          <tt>Identity design for Rain, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain Icon System Thumbnail" src="./content/rain_icon/desktop/rain_icon-thumb.webp" />
@@ -1066,33 +921,49 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="rain" subitem>
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Rain</tt>
+          <tt>Identity design for Rain, 2026</tt>
         </div>
         <div class="tab">
-          <img loading="lazy" alt="Rain Identity Rationale Thumbnail" src="./content/rain_identity_rationale/desktop/rain_identity_rationale-thumb.webp" />
+          <img loading="lazy" alt="Rain Identity Construction Thumbnail" src="./content/rain_identity_construction/desktop/rain_identity_construction-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
           <picture>
-            <source media="(max-width: 1080px)" srcset="./content/rain_identity_rationale/mobile/rain_identity_rationale.svg" />
-            <source srcset="./content/rain_identity_rationale/desktop/rain_identity_rationale.svg" />
-            <img class="cover"fetchpriority="low" alt="Rain Identity Rationale" />
+            <source media="(max-width: 1080px)" srcset="./content/rain_identity_construction/mobile/rain_identity_construction.svg" />
+            <source srcset="./content/rain_identity_construction/desktop/rain_identity_construction.svg" />
+            <img class="cover"fetchpriority="low" alt="Rain Identity Construction" />
           </picture>
         </div>
       </label>
+
+      <label theme="dark">
+        <input type="radio" name="item" />
+        <div class="incrementor"></div>
+        <div class="information">
+          <tt>Identity design for Rain, 2026</tt>
+        </div>
+        <div class="tab">
+          <img loading="lazy" alt="Rain Concept Thumbnail" src="./content/rain_identity_pattern/desktop/rain_identity_pattern-thumb.webp" />
+          <div></div>
+        </div>
+        <div class="content">
+          <div class="concept">
+            <p>rain’s identity is built on an umbrella that opens into a cube. it represents the journey from financial shelter today, to strength tomorrow.</p>
+          </div>
+        </div>
+      </label>
+
 
       <!-- Original full-bleed Rain App slide — replaced by the iPhone 16 Pro group below.
       <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Interface design for Rain, empowering over 3.5 million U.S. employees</tt>
+          <tt>Interface design for Rain, empowering over 3.5 million U.S. employees, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain App Thumbnail" src="./content/rain_app/desktop/rain_app-thumb.webp" />
@@ -1117,12 +988,11 @@
       </label>
       -->
 
-      <label theme="dark" group="rain_app">
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Interface design for Rain, empowering over 3.5 million U.S. employees</tt>
+          <tt>Interface design for Rain, empowering over 3.5 million U.S. employees, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain — Pay Thumbnail" src="./content/rain_app_pay/device/rain_app_pay-thumb.webp" />
@@ -1133,12 +1003,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="rain_app" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Interface design for Rain, empowering over 3.5 million U.S. employees</tt>
+          <tt>Interface design for Rain, empowering over 3.5 million U.S. employees, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain — Cash Out Thumbnail" src="./content/rain_app_cash_out/device/rain_app_cash_out-thumb.webp" />
@@ -1149,12 +1018,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="rain_app" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Interface design for Rain, empowering over 3.5 million U.S. employees</tt>
+          <tt>Interface design for Rain, empowering over 3.5 million U.S. employees, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rain — Cards Thumbnail" src="./content/rain_app_cards/device/rain_app_cards-thumb.webp" />
@@ -1165,12 +1033,11 @@
         </div>
       </label>
 
-      <label theme="dark" group="audio_grail">
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Audio Grail</tt>
+          <tt>Identity design for Audio Grail, 2026</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Audio Grail Thumbnail" src="./content/audio_grail_identity/desktop/audio_grail_identity-thumb.webp" />
@@ -1185,32 +1052,29 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="audio_grail" subitem>
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2026</tt>
-          <tt class="title">Identity design for Audio Grail</tt>
+          <tt>Identity design for Audio Grail, 2026</tt>
         </div>
         <div class="tab">
-          <img loading="lazy" alt="Audio Grail Rationale Thumbnail" src="./content/audio_grail_identity_rationale/desktop/audio_grail_identity_rationale-thumb.webp" />
+          <img loading="lazy" alt="Audio Grail Concept Thumbnail" src="./content/audio_grail_identity/desktop/audio_grail_identity-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
-          <picture>
-            <source media="(max-width: 1080px)" srcset="./content/audio_grail_identity_rationale/mobile/audio_grail_identity_rationale.svg" />
-            <source srcset="./content/audio_grail_identity_rationale/desktop/audio_grail_identity_rationale.svg" />
-            <img class="cover"fetchpriority="low" alt="Audio Grail Identity Rationale" />
-          </picture>
+          <div class="concept grey">
+            <p>audio is set in unica and grail is drawn by hand after the garrard signatures, positioning audio grail as the custodian of a standard.</p>
+          </div>
         </div>
       </label>
 
-      <label theme="light">
+
+      <!-- <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2025</tt>
-          <tt class="title">Engineering for Patreon’s first annual creator report, State Of Create, w/ Porto Rocha</tt>
+          <tt>Engineering for Patreon’s first annual creator report, State Of Create, w/ Porto Rocha, 2025</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="State Of Create Video Thumbnail" src="./content/patreon_website/device/patreon_website-thumb.webp" />
@@ -1219,14 +1083,13 @@
         <div class="content">
           <div class="video device" data-src="patreon_website" data-source-w="2400" data-source-h="1600"><img /></div>
         </div>
-      </label>
+      </label> -->
 
-      <label theme="dark" group="coins">
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2025</tt>
-          <tt class="title">Interface design for Coins</tt>
+          <tt>Interface design for Coins, 2025</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Coins Thumbnail" src="./content/coins_app_bitcoin/device/coins_app_bitcoin-thumb.webp" />
@@ -1237,12 +1100,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="coins" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2025</tt>
-          <tt class="title">Interface design for Coins</tt>
+          <tt>Interface design for Coins, 2025</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Coins Thumbnail" src="./content/coins_app_home/device/coins_app_home-thumb.webp" />
@@ -1253,12 +1115,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="coins" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2025</tt>
-          <tt class="title">Interface design for Coins</tt>
+          <tt>Interface design for Coins, 2025</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Coins Thumbnail" src="./content/coins_app_send/device/coins_app_send-thumb.webp" />
@@ -1269,12 +1130,11 @@
         </div>
       </label>
 
-      <label theme="dark">
+      <!-- <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2024</tt>
-          <tt class="title">Engineering for Rebound’s first-to-market exposure therapy mobile application</tt>
+          <tt>Engineering for Rebound’s first-to-market exposure therapy mobile application, 2024</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Rebound Thumbnail" src="./content/rebound_app/desktop/rebound_app-thumb.webp" />
@@ -1283,15 +1143,14 @@
         <div class="content">
           <div class="video cover fade-out-bottom" style="object-position: 50% 33.3%;" data-src="rebound_app"><img /></div>
         </div>
-      </label>
+      </label> -->
 
 
-      <label theme="dark" group="walden">
+      <label theme="dark">
         <input id="walden-identity" type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Identity design for Walden, inspired by Henry David Thoreau’s Walden</tt>
+          <tt>Identity design for Walden, inspired by Henry David Thoreau’s Walden, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Walden Identity Thumbnail" src="./content/walden_identity/device/walden_identity-thumb.webp" />
@@ -1303,12 +1162,11 @@
         </div>
       </label>
 
-      <label theme="dark" group="walden" subitem>
+      <label theme="dark">
         <input id="walden-construction" type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Identity design for Walden, inspired by Henry David Thoreau’s Walden</tt>
+          <tt>Identity design for Walden, inspired by Henry David Thoreau’s Walden, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Walden Breakdown Thumbnail" src="./content/walden_identity_construction/desktop/walden_identity_construction-thumb.webp" />
@@ -1323,12 +1181,11 @@
         </div>
       </label>
 
-      <label theme="dark" group="walden" subitem>
+      <label theme="dark">
         <input id="walden-print" type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Identity design for Walden, inspired by Henry David Thoreau’s Walden</tt>
+          <tt>Identity design for Walden, inspired by Henry David Thoreau’s Walden, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Walden Print Thumbnail" src="./content/walden_print/desktop/walden_print-thumb.webp" />
@@ -1343,32 +1200,29 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="walden" subitem>
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Identity design for Walden, inspired by Henry David Thoreau’s Walden</tt>
+          <tt>Identity design for Walden, inspired by Henry David Thoreau’s Walden, 2023</tt>
         </div>
         <div class="tab">
-          <img loading="lazy" alt="Walden Identity Rationale Thumbnail" src="./content/walden_identity_rationale/desktop/walden_identity_rationale-thumb.webp" />
+          <img loading="lazy" alt="Walden Concept Thumbnail" src="./content/walden_identity/device/walden_identity-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
-          <picture>
-            <source media="(max-width: 1080px)" srcset="./content/walden_identity_rationale/mobile/walden_identity_rationale.svg" />
-            <source srcset="./content/walden_identity_rationale/desktop/walden_identity_rationale.svg" />
-            <img class="cover"fetchpriority="low" alt="Walden Identity Rationale" />
-          </picture>
+          <div class="concept">
+            <p>walden’s logotype shifts through weight and serif. like us, it holds many versions of itself. walden is where you go to return to your center.</p>
+          </div>
         </div>
       </label>
 
-      <label theme="light">
+
+      <!-- <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Identity design for Specter 2.0</tt>
+          <tt>Identity design for Specter 2.0, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Specter Identity Thumbnail" src="./content/specter_identity/device/specter_identity-thumb.webp" />
@@ -1377,14 +1231,13 @@
         <div class="content">
           <div class="video device" data-src="specter_identity" data-source-w="2400" data-source-h="1600"><img /></div>
         </div>
-      </label>
+      </label> -->
 
-      <label theme="dark" group="swan">
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Interface design for Swan’s core application redesign</tt>
+          <tt>Interface design for Swan’s core application redesign, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Swan Transactions Thumbnail" src="./content/swan_vault/desktop/swan_vault-thumb.webp" />
@@ -1412,12 +1265,11 @@
         </div>
       </label>
 
-      <label theme="light" group="swan" subitem>
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2023</tt>
-          <tt class="title">Interface design for Swan’s core application redesign</tt>
+          <tt>Interface design for Swan’s core application redesign, 2023</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Swan Widgets Thumbnail" src="./content/swan_widgets/desktop/swan_widgets-thumb.webp" />
@@ -1432,12 +1284,11 @@
         </div>
       </label>
 
-      <label theme="light" group="programme_identity">
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Identity design & naming for Programme</tt>
+          <tt>Identity design & naming for Programme, 2021</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Programme Identity Thumbnail" src="./content/programme_identity/desktop/programme_identity-thumb.webp" />
@@ -1452,12 +1303,11 @@
         </div>
       </label>
 
-      <label theme="light" group="programme_identity" subitem>
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Identity design & naming for Programme</tt>
+          <tt>Identity design & naming for Programme, 2021</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Programme Identity Construction Thumbnail" src="./content/programme_identity_construction/device/programme_identity_construction-thumb.webp" />
@@ -1468,32 +1318,29 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="programme_identity" subitem>
+      <label theme="light">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Identity design & naming for Programme</tt>
+          <tt>Identity design & naming for Programme, 2021</tt>
         </div>
         <div class="tab">
-          <img loading="lazy" alt="Programme Identity Rationale Thumbnail" src="./content/programme_identity_rationale/desktop/programme_identity_rationale-thumb.webp" />
+          <img loading="lazy" alt="Programme Concept Thumbnail" src="./content/programme_identity/desktop/programme_identity-thumb.webp" />
           <div></div>
         </div>
         <div class="content">
-          <picture>
-            <source media="(max-width: 1080px)" srcset="./content/programme_identity_rationale/mobile/programme_identity_rationale.svg" />
-            <source srcset="./content/programme_identity_rationale/desktop/programme_identity_rationale.svg" />
-            <img class="cover"fetchpriority="low" alt="Programme Identity Rationale" />
-          </picture>
+          <div class="concept">
+            <p>programme takes its name from karl gerstner’s designing programmes, a shift from designing outcomes to designing systems. the p is built from muybridge’s motion studies.</p>
+          </div>
         </div>
       </label>
+
 
       <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Interface design & engineering for Programme’s mobile application</tt>
+          <tt>Interface design & engineering for Programme’s mobile application, 2021</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Programme App Thumbnail" src="./content/programme_app/desktop/programme_app-thumb.webp" />
@@ -1525,8 +1372,7 @@
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Interface design & engineering for Programme’s website</tt>
+          <tt>Interface design & engineering for Programme’s website, 2021</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Programme Video Thumbnail" src="./content/programme_website/device/programme_website-thumb.webp" />
@@ -1541,8 +1387,7 @@
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2021</tt>
-          <tt class="title">Production & direction for 1000+ exercise videos for Programme's product & website</tt>
+          <tt>Production & direction for 1000+ exercise videos for Programme's product & website, 2021</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Programme Exercise Library Thumbnail" src="./content/programme_movement_library/desktop/programme_movement_library-thumb.webp" />
@@ -1574,8 +1419,7 @@
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2020</tt>
-          <tt class="title">Identity design, interface design & engineering for Mortal’s death contemplation mobile application</tt>
+          <tt>Identity design, interface design & engineering for Mortal’s death contemplation mobile application, 2020</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="Mortal App Thumbnail" src="./content/mortal_app/desktop/mortal_app-thumb.webp" />
@@ -1586,12 +1430,11 @@
         </div>
       </label> -->
 
-      <label theme="dark" group="wattsapp">
+      <label theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2020</tt>
-          <tt class="title">Interface design & engineering for Reggie Watts’ personal social media application, WattsApp</tt>
+          <tt>Interface design & engineering for Reggie Watts’ personal social media application, WattsApp, 2020</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="WattsApp Thumbnail" src="./content/wattsapp_scroll/device/wattsapp_scroll-thumb.webp" />
@@ -1602,12 +1445,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="wattsapp" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2020</tt>
-          <tt class="title">Interface design & engineering for Reggie Watts’ personal social media application, WattsApp</tt>
+          <tt>Interface design & engineering for Reggie Watts’ personal social media application, WattsApp, 2020</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="WattsApp Thumbnail" src="./content/wattsapp_livestream/device/wattsapp_livestream-thumb.webp" />
@@ -1618,12 +1460,11 @@
         </div>
       </label>
 
-      <label class="desktop-only" theme="dark" group="wattsapp" subitem>
+      <label class="desktop-only" theme="dark">
         <input type="radio" name="item" />
         <div class="incrementor"></div>
         <div class="information">
-          <tt class="project">2020</tt>
-          <tt class="title">Interface design & engineering for Reggie Watts’ personal social media application, WattsApp</tt>
+          <tt>Interface design & engineering for Reggie Watts’ personal social media application, WattsApp, 2020</tt>
         </div>
         <div class="tab">
           <img loading="lazy" alt="WattsApp Thumbnail" src="./content/wattsapp_audio/device/wattsapp_audio-thumb.webp" />
@@ -1785,40 +1626,14 @@
         }
 
         function handleKeydown(e) {
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") e.preventDefault();
           if (window.innerWidth <= 1080) return;
-          const isSubitem = (i) => radioInputs[i].closest('label').hasAttribute('subitem');
-          let index = Array.from(radioInputs).findIndex((radio) => radio.checked);
-          if (index === -1) index = 0;
-          if (e.key === "ArrowRight" || e.key === "l" || e.key === "d") {
-            let i = index + 1;
-            while (i < radioInputs.length && isSubitem(i)) i++;
-            if (i >= radioInputs.length) i = 0;
-            index = i;
-          } else if (e.key === "ArrowLeft" || e.key === "h" || e.key === "a") {
-            let i = index;
-            while (i > 0 && isSubitem(i)) i--;
-            i--;
-            if (i < 0) i = radioInputs.length - 1;
-            while (i > 0 && isSubitem(i)) i--;
-            index = i;
-          } else if (e.key === "ArrowDown" || e.key === "j" || e.key === "s") {
-            const label = radioInputs[index].closest('label');
-            if (label.hasAttribute('group')) {
-              const members = Array.from(document.querySelectorAll(`label[group="${label.getAttribute('group')}"]`));
-              const next = members[(members.indexOf(label) + 1) % members.length];
-              index = Array.from(radioInputs).indexOf(next.querySelector('input[type="radio"]'));
-            }
-          } else if (e.key === "ArrowUp" || e.key === "k" || e.key === "w") {
-            const label = radioInputs[index].closest('label');
-            if (label.hasAttribute('group')) {
-              const members = Array.from(document.querySelectorAll(`label[group="${label.getAttribute('group')}"]`));
-              const prev = members[(members.indexOf(label) - 1 + members.length) % members.length];
-              index = Array.from(radioInputs).indexOf(prev.querySelector('input[type="radio"]'));
-            }
-          }
-
-          selectProject(radioInputs[index])
+          const step = (e.key === "ArrowRight" || e.key === "l" || e.key === "d") ? 1
+                     : (e.key === "ArrowLeft"  || e.key === "h" || e.key === "a") ? -1
+                     : 0;
+          if (!step) return;
+          const inputs = Array.from(radioInputs);
+          const index = Math.max(inputs.findIndex((radio) => radio.checked), 0);
+          selectProject(inputs[(index + step + inputs.length) % inputs.length]);
         }
 
         function init() {

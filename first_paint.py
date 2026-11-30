@@ -17,6 +17,8 @@
 # ║                  Not base64: base64 hides the SVG's repetition from gzip.    ║
 # ║    Video       → the poster is inlined as data-poster (base64: it is binary  ║
 # ║                  and already compressed, so base64 is the smallest form).    ║
+# ║                  If the video holds a <picture> of SVG posters instead, they ║
+# ║                  are inlined like a still's and nothing else is done.        ║
 # ║    Raster still→ left alone. Lossless rasters are too big to inline.         ║
 # ║                                                                              ║
 # ║  Then it measures the page against the two budgets that decide how many      ║
@@ -155,6 +157,9 @@ def inline_poster(slide, root, poster, log):
     if not m:
         return slide
     tag = m.group(0)
+    if "<source" in slide and not poster:
+        log("  ✓ video poster    is the <picture>, inlined above")
+        return slide
     if "data-poster=" in tag and not poster:
         size = gz(re.search(r'data-poster="([^"]*)"', tag).group(1))
         log(f"  ✓ video poster    already inline             {kb(size)} gz")

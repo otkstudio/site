@@ -1,8 +1,7 @@
 # How this site is built
 
 A static portfolio on GitHub Pages. `index.html` is the whole site: markup, CSS and JS in one file.
-Everything here is intentional. If something looks odd (bare `theme` / `group` / `subitem`
-attributes, `<tt>`, enumerated selector chains, base64 blobs, `references.html` as an independent
+Everything here is intentional. If something looks odd (the bare `theme` attribute, `<tt>`, base64 blobs, `references.html` as an independent
 fork), assume it was chosen and ask before "fixing" it. Only glaring mistakes are mistakes.
 
 ## What this code is for
@@ -60,18 +59,24 @@ round trip not exist?
   case: external and preloaded, not inlined. Before inlining anything, ask whether the first
   paint is worse without it.
 - **Inline what first paint needs.** The UI font (Berkeley Mono) is a base64 `@font-face`, so
-  chrome text never waits on a font request. The logo is an inline indexed PNG. The first slide's
-  image is an inline SVG data URI in both its mobile and desktop `<source>`, so it renders with
-  the HTML. If a video ever leads, inline its poster through `data-poster`. `./first_paint.py`
-  does both and checks the budget.
-- **Fonts are subset to the glyphs used.** `fonts/prepare_font.py` cuts to `fonts/glyphs.txt`,
+  chrome text never waits on a font request. The logo is an inline indexed PNG. If a still leads,
+  its SVG is inlined as a URL-encoded data URI in both `<source>`s; if a video leads, its poster
+  through `data-poster`. `./first_paint.py` does both and checks the budget. The Timisola
+  Shasanya film leads the site this way with one difference: its opening frame is a photograph,
+  far too big to inline, so its poster is drawn instead. `content/timisola_shasanya/<desktop|mobile>/timisola_shasanya.svg`
+  is the ceiling's average colour with the wordmark exactly where the film has it, written in the
+  slide as an ordinary `<picture>` inside the `.video` and inlined by `./first_paint.py` like any
+  still. The film fades in over it. (2026-11-30, the author's choice, so that every project ends
+  on its concept.)
+- **Fonts are subset to the glyphs used.** `fonts/prepare_font.py` cuts each font to its own
+  list (`fonts/glyphs_<font>.txt`; never share one, a change for one font would resize another),
   drops hinting, desubroutinizes, keeps only `kern,liga`, and prints the data URI
   (51 KB OTF → 4.7 KB WOFF2). The two Basel Grotesk files are about 7 KB each.
 - **Nothing is fetched until it is about to be seen.** Off-screen slides sit at `left: 200vw`, so
   the browser never requests their images. Thumbnails are `loading="lazy"`.
 - **Preload exactly the neighbours, in CSS.** `:has()` rules move the previous and next slide's
   `.content` to `left: 0` (still `visibility: hidden`), which is what makes the browser fetch
-  them. Block-level rules do the same for the group before and after. No `loading="eager"`, no
+  them. No `loading="eager"`, no
   `<link rel=preload>` per slide, no JS.
 - **Neighbours never compete with the current slide.** Slide images carry `fetchpriority="low"`.
 - **One video exists at a time.** JS creates the `<video>` when its slide is half visible and, on
@@ -116,7 +121,7 @@ never needs maintaining.
 ### 4. The browser can paint without running anything
 
 - State lives in the DOM (radio inputs inside labels) and CSS reads it with `:has(input:checked)`.
-  Slide visibility, prev/next zones, group rail, theme and preload are all selectors.
+  Slide visibility, prev/next zones, theme and preload are all selectors.
 - There is no moment where the DOM loads and JS then rewrites it. The first slide is `checked`
   in the markup.
 - JS never toggles classes or styles to show, hide or move UI.
@@ -129,13 +134,15 @@ never needs maintaining.
 
 ### 6. Authoring is declarative
 
-- A slide, a group or a phone composition is added with attributes and classes, never new CSS.
+- A slide, a project or a phone composition is added with attributes and classes, never new CSS.
 - Variant classes only set custom properties. Numeric knobs are typed with `@property`.
 - `--accent-color` is the single theme primitive.
 
 ### 7. Explicit and simple over clever
 
-- Sibling chains are written out for groups of 2 to 4, with a comment on how to extend them.
+- The carousel is one linear list: previous and next, nothing else. A second navigation axis
+  (the old up/down groups with a thumbnail rail) was removed because it confused people and cost
+  a fifth of the stylesheet. Do not reintroduce hierarchy in the navigation.
 - A single `:has()` per selector with `input:checked` as its final term. No nested `:has()`.
 - Repetition is fine. Indirection, generators and abstractions are not.
 
@@ -154,7 +161,7 @@ deliberately parked in `<!-- -->`.
 ## From first byte to pixels
 
 How the browser gets from a URL to a painted frame, and the rule each stage imposes here.
-Numbers were measured on 2026-11-28; re-measure before relying on them.
+Numbers were measured on 2026-11-30; re-measure before relying on them.
 
 ### Stage 1: connection and time to first byte
 
@@ -175,10 +182,9 @@ for the browser to acknowledge; then the window doubles. So compressed size maps
 about 14 KB arrives in the first flight, about 43 KB by the end of the second. CDNs sometimes
 tune this window, so treat these as budgets, not guarantees.
 
-- **The HTML is 30 KB gzipped** (114 KB raw): the whole page lands in two flights, with about
-  13 KB of headroom. Crossing that line costs every first visitor a round trip.
-- **`<head>` plus all CSS is 13.5 KB gzipped**: the browser has the complete stylesheet in the
-  first flight. Keep it there.
+- **The HTML is 28.3 KB gzipped**: the whole page lands in two flights, with about
+  15 KB of headroom. Crossing that line costs every first visitor a round trip.
+- **`<head>` plus all CSS is 12.0 KB gzipped**, 2 KB inside the first flight.
 - **Order in the file is order on the wire.** The parser paints what it has. What the first
   paint needs goes early in the document; nothing unused goes before it.
 - **Base64 defeats gzip.** It adds a third to the raw size and scrambles repetition, so the
@@ -200,7 +206,7 @@ reading and by any synchronous script it meets. Fonts block text, not layout.
   third-party script is `defer`.
 - The UI font is inline, so chrome text paints in its real face on the first frame, with no
   swap. Any font needed in the first view must be inline; any other font must not be.
-- The first slide's image is in the document, so first paint is also the complete paint.
+- The first slide's content is in the document, so first paint is also the complete paint.
 - Every box has its size from CSS (`aspect-ratio`, viewport units) before its media arrives.
   Nothing may shift when an image or video loads.
 
@@ -236,12 +242,11 @@ Rules:
 Inside `#carousel`, in this order:
 
 ```html
-<label theme="light|dark" [group="name"] [subitem]>
+<label theme="light|dark">
   <input type="radio" name="item" />
   <div class="incrementor"></div>
   <div class="information">
-    <tt class="project">2026</tt>
-    <tt class="title">…</tt>
+    <tt>Identity design for Rain, 2026</tt>
   </div>
   <div class="tab">
     <img loading="lazy" alt="… Thumbnail" src="./content/<slug>/<desktop|device>/<slug>-thumb.webp" />
@@ -252,7 +257,9 @@ Inside `#carousel`, in this order:
 ```
 
 - `theme` names the chrome colour, not the background: `light` is white chrome on dark content.
-- A group's first member has `group="x"`; the rest add `subitem`. Members are adjacent, 4 at most.
+- There is no grouping, in the markup or the CSS. Slides of one project are simply adjacent and
+  share the same caption. A project can have any number of slides.
+- The caption is one line: the description, then the year.
 - Exactly one input in the page is `checked`.
 
 Content, by type:
@@ -262,6 +269,14 @@ Content, by type:
   with no `src`.
 - **Full-bleed video:** `<div class="video cover" data-src="<slug>"><img /></div>`
 - **Browser recording:** `<div class="video device" data-src="<slug>" data-source-w="…" data-source-h="…"><img /></div>`
+- **Concept text:** `<div class="concept"><p>…</p></div>`. One short lowercase paragraph in normal
+  sentences, about 20 to 25 words; the lines break by themselves. It is the last slide of its
+  project, after the work. The slide's `theme` sets the colours;
+  `class="concept grey"` gives a mid grey. Plain text set in Basel Grotesk Tight
+  (a file, not inline: no concept is in the first view),
+  a cut with the tight spacing built into the font by `fonts/tighten_font.py` (glyphs in
+  `fonts/glyphs_basel_grotesk_tight.txt`, hand kerning in `fonts/kerning_pairs.txt`, which also holds the rebuild
+  command). Never tighten with `letter-spacing` or spans; retune the font.
 - **iPhone:** `<div class="[video] device app iphoneair|iphone13mini|iphone16pro [top|bottom] [zoom-75|zoom-50]" data-source-w="…">`
 - Never write a `<video>` tag. JS creates and destroys them.
 
@@ -308,6 +323,7 @@ is the design-and-code rule in practice: the first frame is chosen for what the 
 - Add `loading="eager"`, per-slide preload links, or JS preloading.
 - Toggle visual state from JS.
 - Use lossy compression for stills or posters.
-- Abstract or generate the enumerated selector chains.
+- Add a second navigation axis, thumbnails of other slides, or anything else on screen that is
+  not the work, the logo, one caption line and the tab bar.
 - Convert bare attributes to `data-*`, or replace `<tt>`.
 - Run `compress.sh` in parallel.

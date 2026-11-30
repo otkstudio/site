@@ -1,0 +1,60 @@
+# Hand kerning for Basel Grotesk Tight, on top of what tighten_font.py computes.
+# Two characters, then font units to add (1000 per em): + opens, - closes.
+# Rebuild after editing:
+#   python3 fonts/tighten_font.py fonts/Basel-Grotesk-Regular.otf fonts/glyphs_basel_grotesk_tight.txt \
+#     --pairs fonts/kerning_pairs.txt --out fonts/Basel-Grotesk-Tight-Regular.woff2
+#
+# Two upright stems set at the computed gap read as one thick stroke, so these open.
+rn +12   # modern, return: was reading as "m"
+un +14   # unfolds
+in +12   # designing, into
+ni +12   # designing
+ld +12   # walden, holds
+ll +10
+ur +10   # return, your
+#
+# By eye (author, 2026-11-28). Open shapes leave more white than the trace counts.
+sy -14   # symbol, systems
+ra -16   # migration
+re -24   # result, return
+ot -24   # not, protection
+ro -22   # from, protection
+st -20   # structure, standard
+ct -18   # protection, structure
+yo -20   # you, your
+ny -22   # many
+wa -14   # walden
+al +10   # walden
+an +8    # standard, many
+nt -18   # center, into
+et -10   # return
+at -4    # that, at
+of -18   # of
+gn +8    # designing
+ys -4    # systems
+ul +4    # result
+gr +4    # migration
+nf -14   # unfolds
+te -14   # protection, shelter, center
+fo -10   # unfolds, form
+di +4    # custodian
+ar +4    # standard
+rd -26   # standard
+ta -10   # standard
+to -10   # today, tomorrow, custodian, into
+ol +8    # symbol, holds, unfolds
+ts -10   # itself, its
+rs -10   # versions
+mb +4    # symbol
+er +4    # modern, shelter, center, heritage, versions
+or +4    # storied, tomorrow, form
+ve -10   # versions
+ou +4    # you, your, outcomes
+tc -10   # outcomes
+pt -34   # adapted
+ap +8    # adapted
+da +4    # adapted, today
+ai +8    # rain, grail
+il +4    # grail, built
+gh +8    # through, weight, strength
+im +8    # timisola
