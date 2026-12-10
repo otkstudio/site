@@ -61,13 +61,11 @@ round trip not exist?
 - **Inline what first paint needs.** The UI font (Berkeley Mono) is a base64 `@font-face`, so
   chrome text never waits on a font request. The logo is an inline indexed PNG. If a still leads,
   its SVG is inlined as a URL-encoded data URI in both `<source>`s; if a video leads, its poster
-  through `data-poster`. `./first_paint.py` does both and checks the budget. The Timisola
-  Shasanya film leads the site this way with one difference: its opening frame is a photograph,
-  far too big to inline, so its poster is drawn instead. `content/timisola_shasanya/<desktop|mobile>/timisola_shasanya.svg`
-  is the ceiling's average colour with the wordmark exactly where the film has it, written in the
-  slide as an ordinary `<picture>` inside the `.video` and inlined by `./first_paint.py` like any
-  still. The film fades in over it. (2026-11-30, the author's choice, so that every project ends
-  on its concept.)
+  through `data-poster`. `./first_paint.py` does both and checks the budget. The Sesame
+  schematic leads. The Timisola Shasanya film is second: its opening frame is a photograph, far too
+  big to inline, and a drawn stand-in (flat colour and the wordmark) was tried as its poster and
+  rejected, because the poster must be the film's real first frame. (2026-12-10, the author's
+  choice.)
 - **Fonts are subset to the glyphs used.** `fonts/prepare_font.py` cuts each font to its own
   list (`fonts/glyphs_<font>.txt`; never share one, a change for one font would resize another),
   drops hinting, desubroutinizes, keeps only `kern,liga`, and prints the data URI
@@ -76,7 +74,8 @@ round trip not exist?
   the browser never requests their images. Thumbnails are `loading="lazy"`.
 - **Preload exactly the neighbours, in CSS.** `:has()` rules move the previous and next slide's
   `.content` to `left: 0` (still `visibility: hidden`), which is what makes the browser fetch
-  them. No `loading="eager"`, no
+  them. The list wraps, so the last slide is the first one's neighbour and the first is the
+  last one's. No `loading="eager"`, no
   `<link rel=preload>` per slide, no JS.
 - **Neighbours never compete with the current slide.** Slide images carry `fetchpriority="low"`.
 - **One video exists at a time.** JS creates the `<video>` when its slide is half visible and, on
@@ -161,7 +160,7 @@ deliberately parked in `<!-- -->`.
 ## From first byte to pixels
 
 How the browser gets from a URL to a painted frame, and the rule each stage imposes here.
-Numbers were measured on 2026-11-30; re-measure before relying on them.
+Numbers were measured on 2026-12-10; re-measure before relying on them.
 
 ### Stage 1: connection and time to first byte
 
@@ -182,9 +181,9 @@ for the browser to acknowledge; then the window doubles. So compressed size maps
 about 14 KB arrives in the first flight, about 43 KB by the end of the second. CDNs sometimes
 tune this window, so treat these as budgets, not guarantees.
 
-- **The HTML is 28.3 KB gzipped**: the whole page lands in two flights, with about
-  15 KB of headroom. Crossing that line costs every first visitor a round trip.
-- **`<head>` plus all CSS is 12.0 KB gzipped**, 2 KB inside the first flight.
+- **The HTML is 31.3 KB gzipped**: the whole page lands in two flights, with about
+  12 KB of headroom. Crossing that line costs every first visitor a round trip.
+- **`<head>` plus all CSS is 12.1 KB gzipped**, 2 KB inside the first flight.
 - **Order in the file is order on the wire.** The parser paints what it has. What the first
   paint needs goes early in the document; nothing unused goes before it.
 - **Base64 defeats gzip.** It adds a third to the raw size and scrambles repetition, so the
@@ -257,8 +256,9 @@ Inside `#carousel`, in this order:
 ```
 
 - `theme` names the chrome colour, not the background: `light` is white chrome on dark content.
-- There is no grouping, in the markup or the CSS. Slides of one project are simply adjacent and
-  share the same caption. A project can have any number of slides.
+- There is no grouping, in the markup or the CSS. Slides of one project share the same
+  caption and are deliberately spread through the list, never side by side. A project can have
+  any number of slides.
 - The caption is one line: the description, then the year.
 - Exactly one input in the page is `checked`.
 
